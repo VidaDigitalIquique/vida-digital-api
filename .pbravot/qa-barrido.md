@@ -12,3 +12,5 @@
   7. /vendedores: seccion Comisiones con selector de mes, % de comision editable y guardable, tabla por vendedor y totales (el % editable y guardable solo admin; el vendedor lo ve como texto).
   8. /vendedores: boton Exportar descarga el informe de comisiones en .xlsx.
   9. Cerrar sesion visible en todas las pantallas.
+  10. /vendedores (con la bandera `vendedores-historial-codigo` encendida): buscar un codigo de producto en el buscador; arriba de los resultados aparece "Historial del código «X» · Empresa"; con flechas + Enter o clic se abre el historial de ese codigo.
+  11. /vendedores, historial de codigo: encabezado "Historial de código" con el codigo y la empresa, tiles Mínimo / Medio / Máximo (Medio muestra "—" y una explicacion cuando no hay valor), un bloque por vendedor con tabla Cliente / Precio de venta / % sobre el costo (solo admin) / Cantidad de cajas, y "Volver a la tabla de notas" restaura la tabla y los filtros como estaban.
