@@ -242,6 +242,16 @@ virtualización no es necesaria para un mes; sí para rangos largos (Fase A deci
 - Nota: el margen es "sobre las líneas registradas en el sistema" mientras D13 siga abierto (la réplica puede tener líneas que
   no son parte de la venta real).
 
+### R17 — Historial de ventas de un código de producto (riesgo: medio)
+- Rol: admin (y vendedor, sin costo ni porcentaje)
+- Dado: un código de producto con ventas y el flag `vendedores-historial-codigo` encendido
+- Cuando: GET /api/vendedores/historial?codigo=<codigo>&empresaSlug=vida|sanjh|vidadigital
+- Entonces: ve el resumen de precios (mínimo, máximo, medio y su estado) y las ventas agrupadas por vendedor (A→Z, el vendedor
+  vacío al final como "Sin vendedor"), cada fila con fecha, nota, cliente, precio y cajas; el admin además ve costo y el %
+  sobre el costo de cada línea, y el vendedor no los recibe. Con el flag apagado el endpoint responde 404.
+- Nota (D13/D14): las líneas se cuentan sin filtrar por tipo de documento ni estado; si D13 o D14 inflan la réplica, el historial
+  puede mostrar líneas que no son parte de la venta real. Es un límite conocido y documentado, sin aviso visible en pantalla.
+
 ---
 
 ## Riesgos técnicos (insumo para Fase B)

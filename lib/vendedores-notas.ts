@@ -383,6 +383,38 @@ export async function buscarNotas(
   return { notas: mapearNotas(filas ?? []) };
 }
 
+type FilaCodigo = { empresa: string; codigo: string | null };
+
+/**
+ * Sugerencias para el buscador: codigos que coinciden EXACTO (sin comodines) en
+ * vida o sanjh y que tienen al menos una nota de venta. $1 = texto recortado.
+ */
+export async function buscarCodigosExactos(
+  q: string
+): Promise<{ empresa: EmpresaSlug; empresa_nombre: string; codigo: string }[]> {
+  const limpio = q.trim();
+  if (!limpio) return [];
+  const text = `SELECT 'vida' AS empresa, min(i.codunico) AS codigo
+FROM vida.itemdcto i
+WHERE upper(btrim(i.codunico)) = upper($1)
+  AND EXISTS (SELECT 1 FROM vida.movidcto m WHERE m.knumfoli = i.knumfoli AND m.tipomovi = 'V')
+GROUP BY i.codunico
+UNION ALL
+SELECT 'sanjh' AS empresa, min(i.codunico) AS codigo
+FROM sanjh.itemdcto i
+WHERE upper(btrim(i.codunico)) = upper($1)
+  AND EXISTS (SELECT 1 FROM sanjh.movidcto m WHERE m.knumfoli = i.knumfoli AND m.tipomovi = 'V')
+GROUP BY i.codunico
+LIMIT 6`;
+  const filas = (await sql.query(text, [limpio])) as unknown as FilaCodigo[];
+  return (filas ?? [])
+    .filter((r) => r.codigo != null)
+    .map((r) => {
+      const empresa: EmpresaSlug = r.empresa === 'sanjh' ? 'sanjh' : 'vida';
+      return { empresa, empresa_nombre: NOMBRE_EMPRESA[empresa], codigo: String(r.codigo) };
+    });
+}
+
 type FilaDetalle = {
   nota: string; fecha_venta: string; estado: string; total_usd: unknown;
   cliente: string | null; cliente_factura: string | null; vendedor: string | null;
