@@ -12,6 +12,11 @@ export interface VentaProducto {
   precio: number;
 }
 
+/** Uso interno (historial por codigo): VentaProducto + costo. Nunca se expone tal cual. */
+export interface LineaProducto extends VentaProducto {
+  costo: number;
+}
+
 /** Whitelist de esquemas: nunca se interpola el texto del usuario en SQL. */
 export function schemaDeEmpresa(empresaSlug: string | null): EmpresaVentas | null {
   if (empresaSlug === "sanjh") return "sanjh";
@@ -31,14 +36,18 @@ type VentaRow = {
   fecha: string | null;
 };
 
+type LineaRow = VentaRow & {
+  costo: unknown;
+};
+
 /**
- * Unica fuente de verdad de "ventas registradas": el conteo de /api/kardex y las
- * filas del detalle salen de aqui, asi no pueden divergir.
+ * Unica fuente de verdad de "ventas registradas": el conteo de /api/kardex, las
+ * filas del detalle y el historial por codigo salen de aqui, asi no pueden divergir.
  */
-export async function ventasDeProducto(
+export async function lineasDeProducto(
   schema: EmpresaVentas,
   codigo: string
-): Promise<{ ventas: VentaProducto[]; patronesExcluidos: number }> {
+): Promise<{ lineas: LineaProducto[]; patronesExcluidos: number }> {
   const exclusiones = schema === "sanjh"
     ? await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 1 AND activo = true`
     : await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 2 AND activo = true`;
@@ -47,6 +56,7 @@ export async function ventasDeProducto(
   const filas = schema === "sanjh"
     ? await sql`
         SELECT i.precread AS precio,
+               i.cosunita AS costo,
                i.tcancaja AS cajas,
                i.cantsali AS unidades,
                m.cliente,
@@ -62,6 +72,7 @@ export async function ventasDeProducto(
       `
     : await sql`
         SELECT i.precread AS precio,
+               i.cosunita AS costo,
                i.tcancaja AS cajas,
                i.cantsali AS unidades,
                m.cliente,
@@ -76,7 +87,7 @@ export async function ventasDeProducto(
           AND i.codunico = ${codigo}
       `;
 
-  const ventas: VentaProducto[] = (filas as VentaRow[])
+  const lineas: LineaProducto[] = (filas as LineaRow[])
     .filter(r => !patrones.some(p => r.cliente?.toUpperCase().includes(p.toUpperCase())))
     .map(r => ({
       fecha: String(r.fecha ?? ""),
@@ -86,8 +97,27 @@ export async function ventasDeProducto(
       cajas: Number(r.cajas) || 0,
       unidades: Number(r.unidades) || 0,
       precio: Number(r.precio),
+      costo: Number(r.costo) || 0,
     }))
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nota.localeCompare(a.nota));
 
-  return { ventas, patronesExcluidos: patrones.length };
+  return { lineas, patronesExcluidos: patrones.length };
+}
+
+/** Mismo JSON y la misma firma que antes del slice s28: el costo NO se expone. */
+export async function ventasDeProducto(
+  schema: EmpresaVentas,
+  codigo: string
+): Promise<{ ventas: VentaProducto[]; patronesExcluidos: number }> {
+  const { lineas, patronesExcluidos } = await lineasDeProducto(schema, codigo);
+  const ventas: VentaProducto[] = lineas.map(l => ({
+    fecha: l.fecha,
+    nota: l.nota,
+    cliente: l.cliente,
+    vendedor: l.vendedor,
+    cajas: l.cajas,
+    unidades: l.unidades,
+    precio: l.precio,
+  }));
+  return { ventas, patronesExcluidos };
 }

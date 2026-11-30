@@ -5,9 +5,16 @@ import { fechaDiaCL } from '@/lib/fechas';
 import { formatUSD } from '@/lib/utils';
 import type { NotaVenta } from '@/lib/vendedores-notas';
 
+interface CodigoCoincide {
+  empresa: 'vida' | 'sanjh';
+  empresa_nombre: string;
+  codigo: string;
+}
+
 interface Props {
   puedeVerDetalle: boolean;
   onVerDetalle?: (empresa: 'vida' | 'sanjh', nota: string) => void;
+  onVerHistorial?: (empresa: 'vida' | 'sanjh', codigo: string) => void;
   buscadorCodigoActivo?: boolean;
 }
 
@@ -21,11 +28,13 @@ const estadoTexto = (e: NotaVenta['estado']) => (e === 'facturada' ? 'Facturada'
 export function BuscadorNotas({
   puedeVerDetalle,
   onVerDetalle,
+  onVerHistorial,
   buscadorCodigoActivo = false,
 }: Props) {
   const etiqueta = buscadorCodigoActivo ? ETIQUETA_CODIGO : ETIQUETA_NOTAS;
   const [texto, setTexto] = useState('');
   const [notas, setNotas] = useState<NotaVenta[]>([]);
+  const [codigos, setCodigos] = useState<CodigoCoincide[]>([]);
   const [estado, setEstado] = useState<'idle' | 'buscando' | 'ok' | 'error'>('idle');
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(-1);
@@ -45,20 +54,20 @@ export function BuscadorNotas({
     const id = ++pedidoBusqueda.current; // invalida respuestas en vuelo al tipear
     const q = texto.trim();
     if (q.length < 2) {
-      setNotas([]); setEstado('idle'); setAbierto(false); setActivo(-1);
+      setNotas([]); setCodigos([]); setEstado('idle'); setAbierto(false); setActivo(-1);
       return;
     }
     const temporizador = setTimeout(() => {
       setEstado('buscando'); setAbierto(true);
       fetch(`/api/vendedores/buscar?q=${encodeURIComponent(q)}`)
         .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-        .then((json: { notas?: NotaVenta[] }) => {
+        .then((json: { notas?: NotaVenta[]; codigos?: CodigoCoincide[] }) => {
           if (id !== pedidoBusqueda.current) return;
-          setNotas(json?.notas ?? []); setEstado('ok'); setActivo(-1);
+          setNotas(json?.notas ?? []); setCodigos(json?.codigos ?? []); setEstado('ok'); setActivo(-1);
         })
         .catch(() => {
           if (id !== pedidoBusqueda.current) return;
-          setNotas([]); setEstado('error');
+          setNotas([]); setCodigos([]); setEstado('error');
         });
     }, 250);
     return () => clearTimeout(temporizador);
@@ -71,21 +80,33 @@ export function BuscadorNotas({
     return () => document.removeEventListener('keydown', alEscape);
   }, [cabecera]);
 
+  const codigosVisibles = onVerHistorial ? codigos : [];
+  const totalOpciones = codigosVisibles.length + notas.length;
+
   const elegir = (n: NotaVenta) => {
     setAbierto(false); setActivo(-1);
     if (puedeVerDetalle) onVerDetalle?.(n.empresa, n.nota);
     else setCabecera(n);
   };
 
+  const abrirHistorial = (c: CodigoCoincide) => {
+    setAbierto(false); setActivo(-1);
+    onVerHistorial?.(c.empresa, c.codigo);
+  };
+
   const alTeclear = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
-      setTexto(''); setNotas([]); setEstado('idle'); setAbierto(false); setActivo(-1);
+      setTexto(''); setNotas([]); setCodigos([]); setEstado('idle'); setAbierto(false); setActivo(-1);
       return;
     }
-    if (!abierto || notas.length === 0) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActivo((a) => Math.min(a + 1, notas.length - 1)); }
+    if (!abierto || totalOpciones === 0) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActivo((a) => Math.min(a + 1, totalOpciones - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActivo((a) => Math.max(a - 1, 0)); }
-    else if (e.key === 'Enter' && activo >= 0) { e.preventDefault(); elegir(notas[activo]); }
+    else if (e.key === 'Enter' && activo >= 0) {
+      e.preventDefault();
+      if (activo < codigosVisibles.length) abrirHistorial(codigosVisibles[activo]);
+      else elegir(notas[activo - codigosVisibles.length]);
+    }
   };
 
   const mostrarLista = abierto && texto.trim().length >= 2;
@@ -124,41 +145,60 @@ export function BuscadorNotas({
           {estado === 'error' && (
             <p className="px-3 py-2 text-sm text-red-600 dark:text-red-400">No se pudo buscar</p>
           )}
-          {estado === 'ok' && notas.length === 0 && (
+          {estado === 'ok' && totalOpciones === 0 && (
             <p className="px-3 py-2 text-sm text-zinc-400">Sin resultados para “{texto.trim()}”</p>
           )}
-          {estado === 'ok' && notas.length > 0 && (
+          {estado === 'ok' && totalOpciones > 0 && (
             <ul role="listbox" id="buscador-notas-lista" aria-label="Resultados de la busqueda" className="max-h-80 overflow-y-auto">
-              {notas.map((n, i) => (
+              {codigosVisibles.map((c, i) => (
                 <li
-                  key={`${n.empresa}-${n.nota}`}
+                  key={`${c.empresa}-${c.codigo}`}
                   id={opcionId(i)}
                   role="option"
                   aria-selected={i === activo}
-                  onClick={() => elegir(n)}
+                  onClick={() => abrirHistorial(c)}
                   className={`cursor-pointer border-t border-zinc-100 px-3 py-2 text-sm first:border-t-0 dark:border-zinc-800 ${
                     i === activo ? 'bg-zinc-100 dark:bg-zinc-800' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900'
                   }`}
                 >
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono font-medium">{n.nota}</span>
-                    <span className="text-zinc-500">{n.empresa_nombre}</span>
-                    <span className="font-medium">{n.cliente}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
-                    <span>{fechaDiaCL(n.fecha_venta)}</span>
-                    <span>{formatUSD(n.total_usd)}</span>
-                    <span className={n.estado === 'facturada' ? 'font-medium text-green-600 dark:text-green-400' : 'font-medium text-red-600 dark:text-red-400'}>
-                      {estadoTexto(n.estado)}
-                    </span>
-                  </div>
-                  {n.codigo_coincide && (
-                    <div className="text-xs text-zinc-500">
-                      Código: <span className="font-mono">{n.codigo_coincide}</span>
-                    </div>
-                  )}
+                  <span className="font-medium">
+                    Historial del código «{c.codigo}» · {c.empresa_nombre}
+                  </span>
                 </li>
               ))}
+              {notas.map((n, j) => {
+                const i = codigosVisibles.length + j;
+                return (
+                  <li
+                    key={`${n.empresa}-${n.nota}`}
+                    id={opcionId(i)}
+                    role="option"
+                    aria-selected={i === activo}
+                    onClick={() => elegir(n)}
+                    className={`cursor-pointer border-t border-zinc-100 px-3 py-2 text-sm first:border-t-0 dark:border-zinc-800 ${
+                      i === activo ? 'bg-zinc-100 dark:bg-zinc-800' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-mono font-medium">{n.nota}</span>
+                      <span className="text-zinc-500">{n.empresa_nombre}</span>
+                      <span className="font-medium">{n.cliente}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
+                      <span>{fechaDiaCL(n.fecha_venta)}</span>
+                      <span>{formatUSD(n.total_usd)}</span>
+                      <span className={n.estado === 'facturada' ? 'font-medium text-green-600 dark:text-green-400' : 'font-medium text-red-600 dark:text-red-400'}>
+                        {estadoTexto(n.estado)}
+                      </span>
+                    </div>
+                    {n.codigo_coincide && (
+                      <div className="text-xs text-zinc-500">
+                        Código: <span className="font-mono">{n.codigo_coincide}</span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

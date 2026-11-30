@@ -6,6 +6,7 @@ import { fechaFiltroValida, type FiltrosGuardados, type ModoFecha } from '@/lib/
 import { formatUSD } from '@/lib/utils';
 import type { NotaVenta } from '@/lib/vendedores-notas';
 import { BuscadorNotas } from './BuscadorNotas';
+import { HistorialCodigo } from './HistorialCodigo';
 import { NotaDetalleModal } from './NotaDetalleModal';
 import { PaginacionNotas } from './PaginacionNotas';
 
@@ -88,6 +89,7 @@ export function VendedoresClient({
   const pendiente = useRef<string | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [seleccion, setSeleccion] = useState<{ empresa: 'vida' | 'sanjh'; nota: string } | null>(null);
+  const [historial, setHistorial] = useState<{ empresa: 'vida' | 'sanjh'; codigo: string } | null>(null);
   const paginas = Math.max(1, Math.ceil((data?.notas.length ?? 0) / tamanoPagina));
   const paginaEfectiva = Math.max(1, Math.min(pagina, paginas));
   const notasVisibles = data?.notas.slice((paginaEfectiva - 1) * tamanoPagina, paginaEfectiva * tamanoPagina);
@@ -247,15 +249,6 @@ export function VendedoresClient({
 
   // EXP-3: no pintar filtros con valores provisorios antes de restaurar; el
   // fetch de notas ya espera a inicializando (effects de arriba).
-  if (inicializando) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight">VENDEDORES</h1>
-        <p className="py-8 text-center text-zinc-400">Cargando filtros...</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">VENDEDORES</h1>
@@ -265,9 +258,20 @@ export function VendedoresClient({
           puedeVerDetalle={puedeVerDetalle}
           buscadorCodigoActivo={buscadorCodigoActivo}
           onVerDetalle={(empresa, nota) => setSeleccion({ empresa, nota })}
+          onVerHistorial={(empresa, codigo) => setHistorial({ empresa, codigo })}
         />
       )}
 
+      {inicializando ? (
+        <p className="py-8 text-center text-zinc-400">Cargando filtros...</p>
+      ) : historial ? (
+        <HistorialCodigo
+          empresa={historial.empresa}
+          codigo={historial.codigo}
+          onVolver={() => setHistorial(null)}
+        />
+      ) : (
+        <>
       <div className="flex flex-wrap items-end gap-3 rounded-md border border-zinc-200 dark:border-zinc-800 p-3">
         <label className="flex flex-col gap-1 text-xs text-zinc-500">
           Vendedor
@@ -463,6 +467,8 @@ export function VendedoresClient({
             onPaginaChange={setPagina}
             onTamanoPaginaChange={cambiarTamano}
           />
+        </>
+      )}
         </>
       )}
 
