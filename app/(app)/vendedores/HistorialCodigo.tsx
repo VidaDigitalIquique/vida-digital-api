@@ -53,8 +53,9 @@ const EXPLICACION_MEDIO: Record<string, string> = {
 
 const TITULO_PORCENTAJE = '% de ganancia sobre el costo';
 const BOTON = 'min-h-12 min-w-12 rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700';
-// Encabezado sticky con el mismo fondo del thead; sin nowrap para que los
-// titulos largos ("Cantidad de cajas") partan en dos lineas.
+// Encabezado con el fondo del thead; sin nowrap para que los titulos largos
+// ("Cantidad de cajas") partan en dos lineas. Sin sticky: el bloque ya no
+// tiene scroll propio, asi que el thead no puede quedarse fijo al scrollear.
 // En movil (390 px) el bloque deja ~319 px utiles: text-xs + px-1.5 en las
 // celdas numericas dejan las 4 columnas completas con ~50 px de margen; desde
 // sm vuelve el aire de px-3/text-sm. Cliente (px-2) tiene piso de 6rem (96 px):
@@ -65,7 +66,7 @@ const BOTON = 'min-h-12 min-w-12 rounded-md border border-zinc-300 px-3 py-2 tex
 // ("$15.00") + ~57 ("24.56 %") + ~62 ("Cantidad") = ~267 px < 319 px, asi que
 // la tabla auto encoge sola y no hace falta table-fixed (que recortaria los
 // valores nowrap al ignorar el contenido).
-const TH_BASE = 'sticky top-0 bg-zinc-50 py-2 font-medium text-zinc-500 dark:bg-zinc-900';
+const TH_BASE = 'bg-zinc-50 py-2 font-medium text-zinc-500 dark:bg-zinc-900';
 const TH = `${TH_BASE} px-2 text-left sm:px-3`;
 const TH_NUM = `${TH_BASE} min-w-[3rem] px-1.5 text-right sm:px-3`;
 const TD_CLIENTE = 'min-w-[6rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
@@ -163,9 +164,10 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
                 className="min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800"
               >
                 <h3 className="px-3 py-2 font-semibold">{grupo.vendedor}</h3>
-                {/* Scroll propio del bloque: la pagina nunca desborda a lo ancho y
-                    un codigo muy vendido no la alarga sin limite. */}
-                <div className="max-h-[32rem] overflow-x-auto overflow-y-auto">
+                {/* Sin scroll vertical ni altura maxima: todas las filas se ven
+                    y la pagina hace el scroll. overflow-x-auto queda solo como
+                    red horizontal de seguridad. */}
+                <div className="overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
                       <tr>

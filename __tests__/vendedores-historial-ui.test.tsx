@@ -206,7 +206,7 @@ describe('historial: bloques por vendedor', () => {
 });
 
 describe('historial: layout y determinismo', () => {
-  it('grilla md:2 (sin xl:3) y tabla con scroll propio dentro de cada bloque', async () => {
+  it('s29: grilla md:2 (sin xl:3) y tabla sin scroll ni marco interno', async () => {
     mockHistorial(() => okJson(respuesta({ grupos: [{ vendedor: 'PRAVIN', filas: [filaH()] }, { vendedor: 'OTRO', filas: [filaH({ nota: '002579' })] }] })));
     const { container } = render(<HistorialCodigo empresa="vida" codigo="A-610" onVolver={jest.fn()} />);
 
@@ -220,8 +220,8 @@ describe('historial: layout y determinismo', () => {
       expect(tabla.className).toContain('w-full');
       const wrapper = tabla.closest('.overflow-x-auto');
       expect(wrapper).not.toBeNull();
-      expect(wrapper!.className).toContain('overflow-y-auto');
-      expect(wrapper!.className).toContain('max-h-[32rem]');
+      expect(wrapper!.className).not.toContain('overflow-y-auto');
+      expect(wrapper!.className).not.toMatch(/max-h-/);
     }
   });
 

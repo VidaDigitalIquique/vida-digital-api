@@ -102,10 +102,17 @@ export function BuscadorNotas({
     if (!abierto || totalOpciones === 0) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActivo((a) => Math.min(a + 1, totalOpciones - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActivo((a) => Math.max(a - 1, 0)); }
-    else if (e.key === 'Enter' && activo >= 0) {
-      e.preventDefault();
-      if (activo < codigosVisibles.length) abrirHistorial(codigosVisibles[activo]);
-      else elegir(notas[activo - codigosVisibles.length]);
+    else if (e.key === 'Enter') {
+      if (activo >= 0) {
+        e.preventDefault();
+        if (activo < codigosVisibles.length) abrirHistorial(codigosVisibles[activo]);
+        else elegir(notas[activo - codigosVisibles.length]);
+      } else if (codigosVisibles.length > 0) {
+        // Sin opcion resaltada: Enter abre el primer Historial disponible.
+        // Sin codigos (busqueda por nota/cliente) no hace nada y no consume la tecla.
+        e.preventDefault();
+        abrirHistorial(codigosVisibles[0]);
+      }
     }
   };
 

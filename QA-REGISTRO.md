@@ -480,7 +480,7 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 
 ## 2026-11-30 18:30 - s28c - commit d829b38 - FALLA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28c
-- [x] P-20261130-1830-1 (baja) HALLAZGO: EXP-1 — Filas repetidas por cliente -> BACKLOG confirmar con Anil si agrupar por cliente o una fila por venta
+- [x] P-20261130-1830-1 (baja) HALLAZGO: EXP-1 — Filas repetidas por cliente -> DESCARTADO decision de Pablo 2026-11-30: una fila por venta, sin agrupar por cliente
 - [x] P-20261130-1830-2 (baja) HALLAZGO: EXP-2 — Bloques largos en móvil -> BACKLOG pulido del Historial de codigo (no bloquea el release)
 
 ## 2026-11-30 18:54 - s28d - commit d829b38 - FALLA
@@ -498,3 +498,9 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 ## 2026-11-30 19:56 - s28f - commit d829b38 - FALLA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28f
 - [x] P-20261130-1956-1 (baja) HALLAZGO: EXP-1 — Con un código muy vendido, los bloques por vendedor tienen altura limitada y cortan filas -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+
+## 2026-11-30 20:40 - s29q - commit aaa3bf1 - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s29q
+- [x] P-20261130-2040-1 (baja) HALLAZGO: OBS-1 — Primer Enter con GS-002 no abrió el Historial -> BACKLOG posible carrera con la carga de sugerencias en el primer Enter; no reproducible
+- [x] P-20261130-2040-2 (baja) HALLAZGO: OBS-2 — Historial anterior sigue visible al escribir otra búsqueda -> BACKLOG pulido del Historial: cerrar el Historial al escribir otra busqueda
+- [x] P-20261130-2040-3 (baja) HALLAZGO: OBS-3 — Encabezado cortado en la tabla de Comisiones (móvil) -> BACKLOG s30: tabla Comisiones cortada en movil (6 columnas), mismo criterio de Ganancia por periodo

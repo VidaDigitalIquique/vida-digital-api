@@ -122,6 +122,63 @@ describe('lista unica: codigos primero, notas despues', () => {
     expect(onVerDetalle).toHaveBeenCalledWith('vida', '002578');
   });
 
+  it('s29: Enter sin resaltado abre el primer Historial y no el detalle', async () => {
+    global.fetch = jest.fn(() => ok({ codigos: [CODIGO], notas: [fila()] })) as unknown as typeof fetch;
+    const onVerDetalle = jest.fn();
+    const onVerHistorial = jest.fn();
+    montar({ puedeVerDetalle: true, onVerDetalle, onVerHistorial, buscadorCodigoActivo: true });
+
+    await buscar();
+    const noPrevenido = fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onVerHistorial).toHaveBeenCalledWith('vida', 'A-610');
+    expect(onVerDetalle).not.toHaveBeenCalled();
+    expect(input()).toHaveAttribute('aria-expanded', 'false');
+    // El Enter se consume porque abrio algo (fireEvent devuelve false si hubo preventDefault).
+    expect(noPrevenido).toBe(false);
+  });
+
+  it('s29: con dos codigos, Enter sin resaltado abre el primero', async () => {
+    const segundo: Codigo = { empresa: 'sanjh', empresa_nombre: 'SANJH', codigo: 'B-902' };
+    global.fetch = jest.fn(() => ok({ codigos: [CODIGO, segundo], notas: [fila()] })) as unknown as typeof fetch;
+    const onVerHistorial = jest.fn();
+    montar({ puedeVerDetalle: true, onVerDetalle: jest.fn(), onVerHistorial, buscadorCodigoActivo: true });
+
+    await buscar();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onVerHistorial).toHaveBeenCalledTimes(1);
+    expect(onVerHistorial).toHaveBeenCalledWith('vida', 'A-610');
+  });
+
+  it('s29: sin codigos (busqueda por nota) Enter no abre nada ni consume la tecla', async () => {
+    global.fetch = jest.fn(() => ok({ notas: [fila()] })) as unknown as typeof fetch;
+    const onVerDetalle = jest.fn();
+    const onVerHistorial = jest.fn();
+    montar({ puedeVerDetalle: true, onVerDetalle, onVerHistorial, buscadorCodigoActivo: true });
+
+    await buscar('002578');
+    const noPrevenido = fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onVerHistorial).not.toHaveBeenCalled();
+    expect(onVerDetalle).not.toHaveBeenCalled();
+    expect(input()).toHaveAttribute('aria-expanded', 'true');
+    // Sin nada que abrir, el comportamiento previo queda intacto: no se consume el Enter.
+    expect(noPrevenido).toBe(true);
+  });
+
+  it('s29 regresion: con una nota resaltada Enter abre esa nota (sin codigos)', async () => {
+    global.fetch = jest.fn(() => ok({ notas: [fila()] })) as unknown as typeof fetch;
+    const onVerDetalle = jest.fn();
+    montar({ puedeVerDetalle: true, onVerDetalle, onVerHistorial: jest.fn(), buscadorCodigoActivo: true });
+
+    await buscar('002578');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onVerDetalle).toHaveBeenCalledWith('vida', '002578');
+  });
+
   it('dos busquedas rapidas no mezclan respuestas', async () => {
     const pendientes: Array<(v: unknown) => void> = [];
     global.fetch = jest.fn(() => new Promise((r) => pendientes.push(r))) as unknown as typeof fetch;

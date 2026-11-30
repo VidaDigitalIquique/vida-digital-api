@@ -390,3 +390,58 @@ describe('cuadre de montos (R4)', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('s29: la columna SANJH no se corta a 390 px', () => {
+  const clasesDe = (el: Element) => el.className.split(/\s+/);
+
+  it('la tabla encoge la fuente en movil: text-xs y sm:text-sm', async () => {
+    await montar();
+    const tabla = screen.getByRole('table');
+    expect(clasesDe(tabla)).toContain('text-xs');
+    expect(clasesDe(tabla)).toContain('sm:text-sm');
+    expect(clasesDe(tabla)).not.toContain('text-sm');
+  });
+
+  it('los encabezados aprietan padding en movil y pueden partirse en dos lineas', async () => {
+    await montar();
+    const tabla = screen.getByRole('table');
+    const cabeceras = within(tabla).getAllByRole('columnheader');
+    expect(cabeceras).toHaveLength(8); // 4 de la tabla + 4 del TOTAL
+    for (const cabecera of cabeceras) {
+      expect(clasesDe(cabecera)).toContain('px-1.5');
+      expect(clasesDe(cabecera)).toContain('sm:px-3');
+      expect(clasesDe(cabecera)).not.toContain('px-3');
+      expect(clasesDe(cabecera)).not.toContain('whitespace-nowrap');
+    }
+  });
+
+  it('las celdas de valores no se parten, usan numeros tabulares y padding movil', async () => {
+    await montar();
+    const fila = celda('24-11-2026');
+    expect(clasesDe(fila.cells[0])).toContain('px-1.5');
+    expect(clasesDe(fila.cells[0])).toContain('sm:px-3');
+    expect(clasesDe(fila.cells[0])).not.toContain('px-3');
+    for (const celdaValor of Array.from(fila.cells).slice(1)) {
+      expect(clasesDe(celdaValor)).toContain('whitespace-nowrap');
+      expect(clasesDe(celdaValor)).toContain('tabular-nums');
+      expect(clasesDe(celdaValor)).toContain('px-1.5');
+      expect(clasesDe(celdaValor)).toContain('sm:px-3');
+      expect(clasesDe(celdaValor)).not.toContain('px-3');
+    }
+
+    const pie = screen.getByText('TOTAL').closest('tr') as HTMLTableRowElement;
+    for (const celdaPie of Array.from(pie.cells)) {
+      expect(clasesDe(celdaPie)).toContain('px-1.5');
+      expect(clasesDe(celdaPie)).toContain('sm:px-3');
+    }
+  });
+
+  it('la tabla no vive en un contenedor con scroll horizontal ni altura acotada', async () => {
+    await montar();
+    const wrapper = screen.getByRole('table').parentElement as HTMLElement;
+    expect(clasesDe(wrapper)).not.toContain('overflow-x-auto');
+    expect(clasesDe(wrapper)).not.toContain('overflow-y-auto');
+    expect(wrapper.className).not.toMatch(/max-h-/);
+    expect(clasesDe(wrapper)).toContain('border');
+  });
+});

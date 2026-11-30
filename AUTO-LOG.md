@@ -289,3 +289,9 @@
 - s28: busqueda por codigo ofrece Historial de codigo (bloques por vendedor: Cliente | Precio de venta | % sobre costo | Cajas; Min/Medio/Max igual que /precios). PRD R17. Flag vendedores-historial-codigo (true). Pulido movil/desktop s28-3..s28-7.
 - QA Fase E s28f: 10/11 casos PASA; S28-07 (movil) lo reviso el Director en la captura: 4 columnas completas. Pendientes restantes en BACKLOG (ver QA-REGISTRO.md).
 - Punto 2 de Pablo (detalle de nota 2510 con lineas ajenas) = D13, no es bug de la app: requiere instalar el sync actualizado en el PC de Pravin y limpiar (gate humano). Ver docs/como_instalar_sync_en_pc_de_pravin.md.
+
+## s29 (2026-11-30) - Pulido antes de produccion
+- Enter abre el Historial (primer codigo) sin resaltar opcion; sin codigos no hace nada.
+- Historial: todas las filas visibles, sin scroll interno ni sticky. Decision de Pablo: una fila por venta (sin agrupar).
+- Ganancia por periodo: sin cortes en 390 px.
+- QA s29q PASA 5/5 (capturas revisadas por el Director). Pendiente s30: tabla Comisiones cortada en movil.

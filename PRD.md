@@ -243,6 +243,7 @@ virtualización no es necesaria para un mes; sí para rangos largos (Fase A deci
   no son parte de la venta real).
 
 ### R17 — Historial de ventas de un código de producto (riesgo: medio)
+- Decision de producto (Pablo, 2026-11-30): el Historial muestra UNA FILA POR VENTA; un cliente que compro varias veces aparece varias veces. No se agrupa por cliente.
 - Rol: admin (y vendedor, sin costo ni porcentaje)
 - Dado: un código de producto con ventas y el flag `vendedores-historial-codigo` encendido
 - Cuando: GET /api/vendedores/historial?codigo=<codigo>&empresaSlug=vida|sanjh|vidadigital

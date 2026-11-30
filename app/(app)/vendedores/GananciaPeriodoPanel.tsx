@@ -18,10 +18,16 @@ const ESTADOS: { valor: EstadoGanancia; texto: string }[] = [
 ];
 const COLUMNAS = ['Periodo', 'Vida Digital USD', 'SANJH USD', 'Total USD'];
 const CAMPO = 'rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm';
-const TH = 'whitespace-nowrap px-3 py-2 text-left font-medium text-zinc-500';
-const THR = 'whitespace-nowrap px-3 py-2 text-right font-medium text-zinc-500';
-const TD = 'whitespace-nowrap px-3 py-2';
-const TDR = 'whitespace-nowrap px-3 py-2 text-right tabular-nums';
+// s29 — 390 px: el bloque deja ~319 px utiles. text-xs + px-1.5 en las 4 celdas
+// dejan SANJH completo: Periodo "30-11-2026" ~61 px + 12 de padding = 73; cada
+// valor "$15,969.15" ~60 px + 12 = 72; suma ~289 px (< 319), y con 6 digitos
+// ("$123,456.78" ~67 px + 12) ~309 px. Los encabezados ya no llevan nowrap:
+// parten en 2 lineas ("Vida Digital / USD") y su min-content es la palabra mas
+// larga. Desde sm vuelven px-3/text-sm y el escritorio queda igual que antes.
+const TH = 'px-1.5 py-2 text-left font-medium text-zinc-500 sm:px-3';
+const THR = 'px-1.5 py-2 text-right font-medium text-zinc-500 sm:px-3';
+const TD = 'whitespace-nowrap px-1.5 py-2 sm:px-3';
+const TDR = 'whitespace-nowrap px-1.5 py-2 text-right tabular-nums sm:px-3';
 // EXP-2: un 400 de la API trae el motivo real (p. ej. tope de 400 periodos):
 // se propaga tal cual en vez de un mensaje generico.
 async function leer(r: Response) {
@@ -202,8 +208,10 @@ export function GananciaPeriodoPanel() {
           {data.truncado && (
             <p className="text-xs text-amber-600">Se muestran los últimos 400 periodos; acota el rango.</p>
           )}
-          <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
-            <table className="w-full text-sm">
+          {/* Sin overflow-x-auto ni scroll interno: las 4 columnas deben caber
+              a 390 px (ver calculo en las constantes TH/THR/TD/TDR). */}
+          <div className="rounded-md border border-zinc-200 dark:border-zinc-800">
+            <table className="w-full text-xs sm:text-sm">
               <thead className="bg-zinc-50 dark:bg-zinc-900">
                 <tr>
                   <th className={TH}>{COLUMNAS[0]}</th>

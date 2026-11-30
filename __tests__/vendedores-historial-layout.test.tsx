@@ -78,7 +78,9 @@ describe('historial layout: cada bloque se encoge dentro de su columna', () => {
     }
   });
 
-  it('la tabla vive en un contenedor con scroll propio: overflow-x-auto y altura acotada con overflow-y-auto', async () => {
+  it('s29: la tabla ya no tiene scroll vertical ni altura acotada; solo overflow-x-auto de red', async () => {
+    // Cambiado POR PEDIDO (s29): todas las filas visibles, sin marcos dentro de
+    // marcos. El bloque crece con su contenido y la pagina hace el scroll.
     const container = await renderCon(respuesta());
 
     const tablas = Array.from(container.querySelectorAll('table'));
@@ -87,18 +89,32 @@ describe('historial layout: cada bloque se encoge dentro de su columna', () => {
     const wrapper = tablas[0].parentElement as HTMLElement;
     expect(wrapper.tagName).toBe('DIV');
     expect(wrapper.className).toContain('overflow-x-auto');
-    expect(wrapper.className).toContain('overflow-y-auto');
-    expect(wrapper.className).toContain('max-h-[32rem]');
+    expect(wrapper.className).not.toContain('overflow-y-auto');
+    expect(wrapper.className).not.toMatch(/max-h-/);
     expect(bloqueDe('PRAVIN').contains(wrapper)).toBe(true);
   });
 
-  it('el encabezado de la tabla es sticky con el fondo del encabezado', async () => {
+  it('s29: el wrapper no puede recuperar max-h ni overflow-y-auto (anti-regresion)', async () => {
+    const container = await renderCon(respuesta({
+      grupos: [
+        { vendedor: 'PRAVIN', filas: Array.from({ length: 30 }, (_, i) => filaH({ nota: String(1000 + i) })) },
+      ],
+    }));
+
+    const wrapper = Array.from(container.querySelectorAll('table'))[0].parentElement as HTMLElement;
+    expect(wrapper.className).not.toMatch(/max-h-/);
+    expect(wrapper.className).not.toContain('overflow-y-auto');
+    // Las 30 filas estan en el DOM: nada queda oculto tras un scroll interno.
+    expect(within(wrapper).getAllByRole('row')).toHaveLength(31);
+  });
+
+  it('s29: el encabezado deja de ser sticky (sin scroll interno no aporta) y conserva su fondo', async () => {
     await renderCon(respuesta());
 
     const tabla = screen.getAllByRole('table')[0];
     for (const cabecera of within(tabla).getAllByRole('columnheader')) {
-      expect(cabecera.className).toContain('sticky');
-      expect(cabecera.className).toContain('top-0');
+      expect(cabecera.className).not.toContain('sticky');
+      expect(cabecera.className).not.toContain('top-0');
       expect(cabecera.className).toMatch(/bg-zinc-50|bg-zinc-900/);
     }
   });
