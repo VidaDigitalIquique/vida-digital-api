@@ -10,22 +10,23 @@ const MARGEN = '0.0"%"';
 /** Hoja del informe ya calculado (mismas filas y totales que la pantalla). */
 export function generarComisionesXlsx(informe: InformeComisiones, incluirMargen = false): Buffer {
   const filas: (string | number)[][] = [
-    incluirMargen ? [...ENCABEZADOS, '% promedio sobre el costo'] : ENCABEZADOS,
+    incluirMargen
+      ? [ENCABEZADOS[0], '% promedio sobre el costo', ...ENCABEZADOS.slice(1)]
+      : ENCABEZADOS,
     ...informe.filas.map((f) => {
       const base = [f.vendedor, f.notas, f.total_usd, f.comision_pct, f.comision_usd];
-      return incluirMargen ? [...base, f.margen_pct ?? '-'] : base;
+      return incluirMargen ? [base[0], f.margen_pct ?? '-', ...base.slice(1)] : base;
     }),
-    [
-      'TOTAL',
-      informe.totales.notas,
-      informe.totales.total_usd,
-      informe.comision_pct,
-      informe.totales.comision_usd,
-      ...(incluirMargen ? [informe.totales.margen_pct ?? '-'] : []),
-    ],
+    incluirMargen
+      ? ['TOTAL', informe.totales.margen_pct ?? '-', informe.totales.notas, informe.totales.total_usd, informe.comision_pct, informe.totales.comision_usd]
+      : ['TOTAL', informe.totales.notas, informe.totales.total_usd, informe.comision_pct, informe.totales.comision_usd],
   ];
   const ws = XLSX.utils.aoa_to_sheet(filas);
 
+  // Un solo lugar define el formato por columna: los indices no se desalinean.
+  const FORMATOS = incluirMargen
+    ? ['', MARGEN, '0', MONEDA, PORCENTAJE, MONEDA]
+    : ['', '0', MONEDA, PORCENTAJE, MONEDA];
   const totales = informe.filas.length + 2;
   for (let r = 2; r <= totales; r++) {
     const nombre = ws[`A${r}`];
@@ -34,20 +35,13 @@ export function generarComisionesXlsx(informe: InformeComisiones, incluirMargen 
       delete (nombre as { f?: string }).f;
       nombre.t = 's';
     }
-    if (ws[`B${r}`]) ws[`B${r}`].z = '0';
-    if (ws[`C${r}`]) ws[`C${r}`].z = MONEDA;
-    if (ws[`D${r}`]) ws[`D${r}`].z = PORCENTAJE;
-    if (ws[`E${r}`]) ws[`E${r}`].z = MONEDA;
-    if (incluirMargen && ws[`F${r}`]?.t === 'n') ws[`F${r}`].z = MARGEN;
+    FORMATOS.forEach((formato, i) => {
+      if (!formato) return;
+      const celda = ws[`${XLSX.utils.encode_col(i)}${r}`];
+      if (celda && !(i === 1 && incluirMargen && celda.t !== 'n')) celda.z = formato;
+    });
   }
-  ws['!cols'] = [
-    { wch: 24 },
-    { wch: 18 },
-    { wch: 22 },
-    { wch: 14 },
-    { wch: 18 },
-    ...(incluirMargen ? [{ wch: 24 }] : []),
-  ];
+  ws['!cols'] = (incluirMargen ? [24, 24, 18, 22, 14, 18] : [24, 18, 22, 14, 18]).map((wch) => ({ wch }));
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, informe.mes_etiqueta);

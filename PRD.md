@@ -232,7 +232,7 @@ virtualización no es necesaria para un mes; sí para rangos largos (Fase A deci
 - Rol: admin (con el flag `vendedores-comisiones-margen` encendido)
 - Dado: el informe de comisiones de un mes con el flag encendido y sesión de admin
 - Cuando: mira la tabla (o exporta el Excel)
-- Entonces: ve al final una columna "% promedio sobre el costo" con el margen del mes de cada vendedor calculado como el
+- Entonces: ve junto al nombre del vendedor una columna "% promedio sobre el costo" con el margen del mes de cada vendedor calculado como el
   **promedio simple por línea**: el % de cada línea es (precio − costo) / costo × 100 (la cantidad no pondera), se suman los
   % de todas sus líneas de ambas empresas y se divide por la cantidad de líneas (una sola división al final; el total del mes
   es suma de todas las líneas / cantidad de todas las líneas, no el promedio de los promedios por vendedor). Las líneas con
