@@ -136,28 +136,32 @@ export function ComisionesPanel(
         <div className="overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
           <table className="w-full text-sm">
             <thead className="bg-zinc-50 dark:bg-zinc-900">
-              <tr>{COLUMNAS.map((c) => <th key={c} className={TH}>{c}</th>)}{mostrarMargen && <th className={TH}>{MARGEN}</th>}</tr>
+              <tr>
+                <th className={TH}>{COLUMNAS[0]}</th>
+                {mostrarMargen && <th className={TH}>{MARGEN}</th>}
+                {COLUMNAS.slice(1).map((c) => <th key={c} className={TH}>{c}</th>)}
+              </tr>
             </thead>
             <tbody>
               {data.filas.map((f) => (
                 <tr key={f.vendedor} className="border-t border-zinc-100 dark:border-zinc-800">
                   <td className={TD}>{f.vendedor}</td>
+                  {mostrarMargen && <td className={TD}>{formatMargen(f.margen_pct)}</td>}
                   <td className={TD}>{f.notas}</td>
                   <td className={TD}>{formatUSD(f.total_usd)}</td>
                   <td className={TD}>{f.comision_pct.toFixed(2)} %</td>
                   <td className={TD}>{formatUSD(f.comision_usd)}</td>
-                  {mostrarMargen && <td className={TD}>{formatMargen(f.margen_pct)}</td>}
                 </tr>
               ))}
             </tbody>
             <tfoot className="bg-zinc-50 dark:bg-zinc-900">
               <tr className="border-t border-zinc-200 dark:border-zinc-800">
                 <th className={TH}>Total</th>
+                {mostrarMargen && <th className={TH}>{formatMargen(data.totales.margen_pct)}</th>}
                 <th className={TH}>{data.totales.notas}</th>
                 <th className={TH}>{formatUSD(data.totales.total_usd)}</th>
                 <th className={TH}>{data.comision_pct.toFixed(2)} %</th>
                 <th className={TH}>{formatUSD(data.totales.comision_usd)}</th>
-                {mostrarMargen && <th className={TH}>{formatMargen(data.totales.margen_pct)}</th>}
               </tr>
             </tfoot>
           </table>

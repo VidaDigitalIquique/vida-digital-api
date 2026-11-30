@@ -273,18 +273,18 @@ describe('columna % promedio sobre el costo (s17: promedio simple por linea)', (
     expect(filas[0]).not.toContain('% promedio sobre el costo');
   });
 
-  it('xlsx de admin con el flag encendido: 6 columnas y el margen al final', async () => {
+  it('xlsx de admin con el flag encendido: 6 columnas y el margen junto a Vendedor', async () => {
     flags['vendedores-comisiones-margen'] = true;
     const res = await GET(req('formato=xlsx'));
     const wb = XLSX.read((res as unknown as { _body: Buffer })._body, { type: 'buffer', cellNF: true });
     const ws = wb.Sheets[wb.SheetNames[0]];
     const filas = XLSX.utils.sheet_to_json(ws, { header: 1 }) as unknown[][];
     expect(filas[0]).toHaveLength(6);
-    expect(filas[0][5]).toBe('% promedio sobre el costo');
-    expect(ws['F2'].t).toBe('n');
-    expect(ws['F2'].z).toBe('0.0"%"');
-    expect(ws['F2'].v).toBeCloseTo(30, 8);
-    expect(ws['F3'].v).toBe('-'); // PRAVIN sin lineas de costo
+    expect(filas[0][1]).toBe('% promedio sobre el costo');
+    expect(ws['B2'].t).toBe('n');
+    expect(ws['B2'].z).toBe('0.0"%"');
+    expect(ws['B2'].v).toBeCloseTo(30, 8);
+    expect(ws['B3'].v).toBe('-'); // PRAVIN sin lineas de costo
   });
 });
 

@@ -204,9 +204,9 @@ describe('columna % promedio sobre el costo en el .xlsx (s17: promedio simple po
     totales: { ...INFORME.totales, margen_pct: 30 },
   };
 
-  const CON_MARGEN = [...ENCABEZADOS, '% promedio sobre el costo'];
+  const CON_MARGEN = [ENCABEZADOS[0], '% promedio sobre el costo', ...ENCABEZADOS.slice(1)];
 
-  it('admin con el flag encendido: pide el margen, 6 columnas y formato 0.0"%"', async () => {
+  it('admin con el flag encendido: margen junto a Vendedor, 6 columnas y formato 0.0"%"', async () => {
     flags['vendedores-comisiones-margen'] = true;
     fetchMock.mockResolvedValue(INFORME_MARGEN);
 
@@ -216,13 +216,21 @@ describe('columna % promedio sobre el costo en el .xlsx (s17: promedio simple po
     const { ws } = hoja(res);
     expect(XLSX.utils.sheet_to_json(ws, { header: 1 })).toEqual([
       CON_MARGEN,
-      ['ANGELA', 2, 10980.1, 0.5, 54.9, 30],
-      ['PRAVIN', 1, 100, 0.5, 0.5, '-'],
-      ['TOTAL', 3, 11080.1, 0.5, 55.4, 30],
+      ['ANGELA', 30, 2, 10980.1, 0.5, 54.9],
+      ['PRAVIN', '-', 1, 100, 0.5, 0.5],
+      ['TOTAL', 30, 3, 11080.1, 0.5, 55.4],
     ]);
-    expect(ws['F2']?.t).toBe('n');
-    expect(ws['F2']?.z).toBe('0.0"%"');
-    expect(ws['F4']?.z).toBe('0.0"%"');
+    // Formatos: B=margen, C=notas, D=moneda, E=%, F=moneda.
+    expect(ws['B2']?.t).toBe('n');
+    expect(ws['B2']?.z).toBe('0.0"%"');
+    expect(ws['B4']?.z).toBe('0.0"%"');
+    expect(ws['C2']?.z).toBe('0');
+    expect(ws['D2']?.z).toBe('"$"#,##0.00');
+    expect(ws['E2']?.z).toBe('0.00"%"');
+    expect(ws['F2']?.z).toBe('"$"#,##0.00');
+    // Los anchos solo se leen del archivo con cellStyles.
+    const wbEstilos = XLSX.read(res.body as Buffer, { type: 'buffer', cellStyles: true });
+    expect(wbEstilos.Sheets[wbEstilos.SheetNames[0]]['!cols']).toHaveLength(6);
   });
 
   it('flag apagado: pide sin margen y el archivo mantiene 5 columnas', async () => {
@@ -243,7 +251,7 @@ describe('columna % promedio sobre el costo en el .xlsx (s17: promedio simple po
     expect((XLSX.utils.sheet_to_json(ws, { header: 1 }) as unknown[][])[0]).toEqual(ENCABEZADOS);
   });
 
-  it('con margen, la formula se sigue neutralizando y la columna F no rompe el guardia', async () => {
+  it('con margen, la formula se sigue neutralizando y la columna B no rompe el guardia', async () => {
     flags['vendedores-comisiones-margen'] = true;
     fetchMock.mockResolvedValue({
       ...INFORME_MARGEN,
@@ -254,7 +262,7 @@ describe('columna % promedio sobre el costo en el .xlsx (s17: promedio simple po
     const { ws } = hoja(await pedir('mes=2026-11&formato=xlsx'));
     expect(ws['A2']?.t).toBe('s');
     expect((ws['A2'] as { f?: string } | undefined)?.f).toBeUndefined();
-    expect(ws['F2']?.z).toBe('0.0"%"');
+    expect(ws['B2']?.z).toBe('0.0"%"');
   });
 });
 

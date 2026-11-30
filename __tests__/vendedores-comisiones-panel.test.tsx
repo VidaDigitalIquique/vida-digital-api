@@ -180,18 +180,45 @@ describe('columna % promedio sobre el costo (s17: promedio simple por linea)', (
     expect(screen.queryByText('30.0 %')).not.toBeInTheDocument();
   });
 
-  it('mostrarMargen: cabecera al final, "30.0 %" por fila, "-" para null y total en tfoot', async () => {
+  it('mostrarMargen: la columna va junto a Vendedor, "30.0 %" por fila, "-" para null y total en tfoot', async () => {
     fetchMargen();
     render(<ComisionesPanel mostrarMargen />);
     await screen.findByText('ANGELA');
 
     const thead = document.querySelector('thead') as HTMLElement;
     const ths = within(thead).getAllByRole('columnheader');
-    expect(ths[ths.length - 1]).toHaveTextContent('% promedio sobre el costo');
-    expect(screen.getByText('-')).toBeInTheDocument();
+    expect(ths.map((t) => t.textContent)).toEqual([
+      'Vendedor',
+      '% promedio sobre el costo',
+      'Notas facturadas',
+      'Total vendido USD',
+      '% comisión',
+      'Comisión USD',
+    ]);
     // La UI no recalcula: pinta el margen ya promediado por la API (30 %), no otro valor.
     expect(screen.getAllByText('30.0 %')).toHaveLength(2);
+    expect(screen.getByText('-')).toBeInTheDocument();
     expect(screen.queryByText('39.4 %')).not.toBeInTheDocument();
+
+    // Alineacion celda<->encabezado: cada fila tiene tantos td como th, y el 2º es el margen.
+    const tbody = document.querySelector('tbody') as HTMLElement;
+    const filas = within(tbody).getAllByRole('row');
+    for (const fila of filas) {
+      expect(within(fila).getAllByRole('cell')).toHaveLength(ths.length);
+    }
+    const celdasAngela = within(filas[0]).getAllByRole('cell');
+    expect(celdasAngela[0]).toHaveTextContent('ANGELA');
+    expect(celdasAngela[1]).toHaveTextContent('30.0 %');
+    const celdasAnil = within(filas[1]).getAllByRole('cell');
+    expect(celdasAnil[1]).toHaveTextContent('-');
+
+    // Fila Total: 6 celdas (th) y el margen en la 2ª.
+    const tfoot = document.querySelector('tfoot') as HTMLElement;
+    const total = within(tfoot).getAllByRole('row')[0];
+    const celdasTotal = within(total).getAllByRole('columnheader');
+    expect(celdasTotal).toHaveLength(6);
+    expect(celdasTotal[0]).toHaveTextContent('Total');
+    expect(celdasTotal[1]).toHaveTextContent('30.0 %');
   });
 
   it('formatea sin toLocale* ni new Date (render determinista, D3)', () => {
