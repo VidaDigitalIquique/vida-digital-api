@@ -53,8 +53,23 @@ const EXPLICACION_MEDIO: Record<string, string> = {
 
 const TITULO_PORCENTAJE = '% de ganancia sobre el costo';
 const BOTON = 'min-h-12 min-w-12 rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700';
-const TH = 'whitespace-nowrap px-3 py-2 text-left font-medium text-zinc-500';
-const TD = 'whitespace-nowrap px-3 py-2';
+// Encabezado sticky con el mismo fondo del thead; sin nowrap para que los
+// titulos largos ("Cantidad de cajas") partan en dos lineas.
+// En movil (390 px) el bloque deja ~319 px utiles: text-xs + px-1.5 en las
+// celdas numericas dejan las 4 columnas completas con ~50 px de margen; desde
+// sm vuelve el aire de px-3/text-sm. Cliente (px-2) tiene piso de 6rem (96 px):
+// sin el, la columna encogia a ~60 px y partia nombres a mitad de palabra
+// ("AMBAR GERONIM/O", QA-S28-07). overflow-wrap:anywhere deja que solo se
+// partan las palabras mas largas que el piso. Los encabezados numericos llevan
+// min-w-[3rem] (48 px) para no caer en 3 lineas. Minimos moviles: 96 + ~52
+// ("$15.00") + ~57 ("24.56 %") + ~62 ("Cantidad") = ~267 px < 319 px, asi que
+// la tabla auto encoge sola y no hace falta table-fixed (que recortaria los
+// valores nowrap al ignorar el contenido).
+const TH_BASE = 'sticky top-0 bg-zinc-50 py-2 font-medium text-zinc-500 dark:bg-zinc-900';
+const TH = `${TH_BASE} px-2 text-left sm:px-3`;
+const TH_NUM = `${TH_BASE} min-w-[3rem] px-1.5 text-right sm:px-3`;
+const TD_CLIENTE = 'min-w-[6rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
+const TD_NUM = 'whitespace-nowrap px-1.5 py-2 text-right tabular-nums sm:px-3';
 
 const cajas = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const porcentaje = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(2)} %`);
@@ -140,45 +155,53 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
             <Tile etiqueta="Máximo" valor={dinero(datos.precios.precio_maximo)} />
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {/* 3 columnas dan ~379 px por bloque y no caben las 4 columnas: 2 en md y xl. */}
+          <div className="grid gap-6 md:grid-cols-2">
             {datos.grupos.map((grupo) => (
-              <section key={grupo.vendedor} className="rounded-md border border-zinc-200 dark:border-zinc-800">
+              <section
+                key={grupo.vendedor}
+                className="min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800"
+              >
                 <h3 className="px-3 py-2 font-semibold">{grupo.vendedor}</h3>
-                <table className="w-full text-sm">
-                  <thead className="bg-zinc-50 dark:bg-zinc-900">
-                    <tr>
-                      <th scope="col" className={TH}>Cliente</th>
-                      <th scope="col" className={`${TH} text-right`}>Precio de venta</th>
-                      {datos.ver_costo && (
-                        <th
-                          scope="col"
-                          className={`${TH} text-right`}
-                          title={TITULO_PORCENTAJE}
-                          aria-label={TITULO_PORCENTAJE}
-                        >
-                          % sobre el costo
-                        </th>
-                      )}
-                      <th scope="col" className={`${TH} text-right`}>Cantidad de cajas</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {grupo.filas.map((f, i) => (
-                      <tr
-                        key={`${f.nota}-${i}`}
-                        title={`Nota ${f.nota} · ${fechaDiaCL(f.fecha)}`}
-                        className="border-t border-zinc-100 dark:border-zinc-800"
-                      >
-                        <td className={TD}>{f.cliente ?? '—'}</td>
-                        <td className={`${TD} text-right`}>{formatUSD(f.precio)}</td>
+                {/* Scroll propio del bloque: la pagina nunca desborda a lo ancho y
+                    un codigo muy vendido no la alarga sin limite. */}
+                <div className="max-h-[32rem] overflow-x-auto overflow-y-auto">
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead>
+                      <tr>
+                        <th scope="col" className={TH}>Cliente</th>
+                        <th scope="col" className={TH_NUM}>Precio de venta</th>
                         {datos.ver_costo && (
-                          <td className={`${TD} text-right`}>{porcentaje(f.porcentaje)}</td>
+                          <th
+                            scope="col"
+                            className={TH_NUM}
+                            title={TITULO_PORCENTAJE}
+                            aria-label={TITULO_PORCENTAJE}
+                          >
+                            % sobre el costo
+                          </th>
                         )}
-                        <td className={`${TD} text-right`}>{cajas(f.cajas)}</td>
+                        <th scope="col" className={TH_NUM}>Cantidad de cajas</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {grupo.filas.map((f, i) => (
+                        <tr
+                          key={`${f.nota}-${i}`}
+                          title={`Nota ${f.nota} · ${fechaDiaCL(f.fecha)}`}
+                          className="border-t border-zinc-100 dark:border-zinc-800"
+                        >
+                          <td className={TD_CLIENTE}>{f.cliente ?? '—'}</td>
+                          <td className={TD_NUM}>{formatUSD(f.precio)}</td>
+                          {datos.ver_costo && (
+                            <td className={TD_NUM}>{porcentaje(f.porcentaje)}</td>
+                          )}
+                          <td className={TD_NUM}>{cajas(f.cajas)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             ))}
           </div>

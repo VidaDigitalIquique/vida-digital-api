@@ -468,3 +468,33 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 ## 2026-11-27 22:12 - s26 - commit 7764e73 - PASA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s26
 - Sin pendientes nuevos.
+
+## 2026-11-30 16:49 - s28 - commit d829b38 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28
+- [x] P-20261130-1649-1 (alta) FALLA: QA-S28-02 — Los bloques por vendedor se desbordan y las columnas se encimen en desktop -> ARREGLADO s28-3..s28-7 (Director vio la captura s28f: 4 columnas completas en 390 px, sin scroll horizontal)
+- [x] P-20261130-1649-2 (alta) FALLA: QA-S28-06 — En vista de vendedor la columna "Cantidad de cajas" queda cortada o tapada -> ARREGLADO s28-3..s28-7 (Director vio la captura s28f: 4 columnas completas en 390 px, sin scroll horizontal)
+- [x] P-20261130-1649-3 (alta) FALLA: QA-S28-07 — En móvil hay scroll horizontal y las columnas se cortan -> ARREGLADO s28-3..s28-7 (Director vio la captura s28f: 4 columnas completas en 390 px, sin scroll horizontal)
+- [x] P-20261130-1649-4 (media) HALLAZGO: EXP-1 — Historial largo: tablas muy altas dentro del bloque -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+- [x] P-20261130-1649-5 (media) HALLAZGO: EXP-2 — Nombres largos de cliente -> ARREGLADO s28-5/6/7 (nombres ya no se parten a mitad de palabra)
+- [x] P-20261130-1649-6 (baja) HALLAZGO: EXP-3 — El buscador conserva "GS-002" tras volver a la tabla -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+
+## 2026-11-30 18:30 - s28c - commit d829b38 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28c
+- [x] P-20261130-1830-1 (baja) HALLAZGO: EXP-1 — Filas repetidas por cliente -> BACKLOG confirmar con Anil si agrupar por cliente o una fila por venta
+- [x] P-20261130-1830-2 (baja) HALLAZGO: EXP-2 — Bloques largos en móvil -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+
+## 2026-11-30 18:54 - s28d - commit d829b38 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28d
+- [x] P-20261130-1854-1 (baja) HALLAZGO: EXP-1 — En desktop, las listas largas tienen scroll interno y no desbordan -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+- [x] P-20261130-1854-2 (baja) HALLAZGO: EXP-2 — Enter no abre el Historial -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+- [x] P-20261130-1854-3 (baja) HALLAZGO: EXP-3 — El Historial no sobrevive al cambio de tamaño de la ventana -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+
+## 2026-11-30 19:30 - s28e - commit d829b38 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28e
+- [x] P-20261130-1930-1 (alta) FALLA: QA-S28-07 — Ya conocido -> ARREGLADO s28-3..s28-7 (Director vio la captura s28f: 4 columnas completas en 390 px, sin scroll horizontal)
+- [x] P-20261130-1930-2 (baja) HALLAZGO: EXP-1 — Historial de GS-002 con muchas filas -> BACKLOG pulido del Historial de codigo (no bloquea el release)
+- [x] P-20261130-1930-3 (baja) HALLAZGO: EXP-2 — El filtro de Vendedor persiste al recargar -> BACKLOG pulido del Historial de codigo (puede ser intencional: filtro persistente de /vendedores)
+
+## 2026-11-30 19:56 - s28f - commit d829b38 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s28f
+- [x] P-20261130-1956-1 (baja) HALLAZGO: EXP-1 — Con un código muy vendido, los bloques por vendedor tienen altura limitada y cortan filas -> BACKLOG pulido del Historial de codigo (no bloquea el release)

@@ -206,18 +206,22 @@ describe('historial: bloques por vendedor', () => {
 });
 
 describe('historial: layout y determinismo', () => {
-  it('grilla md:2 / xl:3 sin scroll horizontal', async () => {
+  it('grilla md:2 (sin xl:3) y tabla con scroll propio dentro de cada bloque', async () => {
     mockHistorial(() => okJson(respuesta({ grupos: [{ vendedor: 'PRAVIN', filas: [filaH()] }, { vendedor: 'OTRO', filas: [filaH({ nota: '002579' })] }] })));
     const { container } = render(<HistorialCodigo empresa="vida" codigo="A-610" onVolver={jest.fn()} />);
 
     const grilla = (await screen.findByRole('heading', { name: 'PRAVIN' })).closest('section')!.parentElement!;
     expect(grilla.className).toContain('md:grid-cols-2');
-    expect(grilla.className).toContain('xl:grid-cols-3');
+    // 3 columnas no caben 4 columnas legibles (~420 px): bajar a 2, nunca desbordar.
+    expect(grilla.className).not.toContain('xl:grid-cols-3');
     expect(grilla.className).toContain('gap-6');
 
     for (const tabla of Array.from(container.querySelectorAll('table'))) {
       expect(tabla.className).toContain('w-full');
-      expect(tabla.closest('.overflow-x-auto')).toBeNull();
+      const wrapper = tabla.closest('.overflow-x-auto');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper!.className).toContain('overflow-y-auto');
+      expect(wrapper!.className).toContain('max-h-[32rem]');
     }
   });
 

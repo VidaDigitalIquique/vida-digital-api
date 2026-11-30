@@ -283,3 +283,9 @@
 - Verificacion propia: jest 141 suites / 1257 tests verdes, tsc 0, build OK (lint=1 preexistente). SQL validado en la base de pruebas con datos reales (GS-002 -> 8 notas, sin duplicados, 130-300 ms).
 - QA s26 (1.59 USD): 8 de 8 PASA, sin defectos ni errores de consola.
 - Sin indice nuevo ni cambios en vida/sanjh. /ponytail-audit (Senal 3) NO se corrio.
+
+## s27 + s28 (2026-11-30) - Comisiones y Historial de codigo
+- s27: columna de % de ganancia junto a Vendedor en Comisiones (panel + Excel). PRD R16.
+- s28: busqueda por codigo ofrece Historial de codigo (bloques por vendedor: Cliente | Precio de venta | % sobre costo | Cajas; Min/Medio/Max igual que /precios). PRD R17. Flag vendedores-historial-codigo (true). Pulido movil/desktop s28-3..s28-7.
+- QA Fase E s28f: 10/11 casos PASA; S28-07 (movil) lo reviso el Director en la captura: 4 columnas completas. Pendientes restantes en BACKLOG (ver QA-REGISTRO.md).
+- Punto 2 de Pablo (detalle de nota 2510 con lineas ajenas) = D13, no es bug de la app: requiere instalar el sync actualizado en el PC de Pravin y limpiar (gate humano). Ver docs/como_instalar_sync_en_pc_de_pravin.md.
