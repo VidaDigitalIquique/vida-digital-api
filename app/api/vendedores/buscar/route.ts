@@ -22,9 +22,10 @@ export async function GET(request: Request) {
   if (q.trim().length < 2) return NextResponse.json({ notas: [] });
 
   const porCodigo = Boolean(flags['vendedores-buscador-codigo']);
+  const todos = Boolean(flags['vendedores-buscador-todos']);
 
   try {
-    const resultado = await buscarNotas(q, hoyCL(), porCodigo);
+    const resultado = await buscarNotas(q, hoyCL(), porCodigo, todos);
     // Sin las DOS flags la respuesta es exactamente la de hoy (solo notas).
     if (porCodigo && flags['vendedores-historial-codigo']) {
       return NextResponse.json({ ...resultado, codigos: await buscarCodigosExactos(q) });

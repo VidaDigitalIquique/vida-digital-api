@@ -10,6 +10,7 @@
   "fix-d11-imagen-producto": true,
   "vendedores-buscador": true,
   "vendedores-buscador-codigo": true,
+  "vendedores-buscador-todos": false,
   "vendedores-historial-codigo": true,
   "sync-fotos-reconciliacion": true,
   "vendedores-comisiones-margen": true

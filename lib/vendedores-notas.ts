@@ -44,6 +44,7 @@ export interface NotaVenta {
   estado: EstadoNota;
   visacion: string | null;
   fecha_facturacion: string | null;
+  tipo?: string | null;
   codigo_coincide?: string | null;
 }
 
@@ -183,11 +184,18 @@ export function reglasModulo(esquema: EmpresaSlug): string {
     AND EXISTS (SELECT 1 FROM ${esquema}.itemdcto i WHERE i.knumfoli = m.knumfoli)`;
 }
 
+/** Buscador con flag vendedores-buscador-todos: todos los movimientos, solo corta por fecha. $1 = hoy. */
+export function reglasBuscador(esquema: EmpresaSlug): string {
+  void esquema; // firma simetrica con reglasModulo; hoy el corte es igual en ambos esquemas
+  return 'm.fechanvt <= $1::date';
+}
+
 // Columna del rango: SOLO desde este mapa fijo, nunca desde el texto del usuario.
 const COLUMNA_FECHA: Record<ModoFecha, string> = { venta: 'm.fechanvt', facturacion: 'm.fechadoc' };
 
 // Columnas de NotaVenta: solo cabecera, nunca costo/ganancia/precio.
-function camposNota(esquema: EmpresaSlug): string {
+function camposNota(esquema: EmpresaSlug, conTipo = false): string {
+  const tipo = conTipo ? `,\n         m.id_tdocu::text AS tipo` : '';
   return `SELECT '${esquema}' AS empresa,
          m.knumfoli::text AS nota,
          to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha_venta,
@@ -197,7 +205,7 @@ function camposNota(esquema: EmpresaSlug): string {
          CASE WHEN m.pestadot='3' AND btrim(COALESCE(m.visaadua,'')) <> ''
               THEN 'facturada' ELSE 'pendiente' END AS estado,
          NULLIF(btrim(COALESCE(m.visaadua,'')),'') AS visacion,
-         to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_facturacion`;
+         to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_facturacion${tipo}`;
 }
 
 function bloqueNotas(esquema: EmpresaSlug, modoFecha: ModoFecha): string {
@@ -252,10 +260,11 @@ type FilaNota = {
   fecha_facturacion: string | null;
   total?: unknown;
   prioridad?: unknown;
+  tipo?: string | null;
   codigo_coincide?: string | null;
 };
 
-function mapearNotas(filas: FilaNota[]): NotaVenta[] {
+function mapearNotas(filas: FilaNota[], conTipo = false): NotaVenta[] {
   return filas.map((r) => {
     const empresa: EmpresaSlug = r.empresa === 'sanjh' ? 'sanjh' : 'vida';
     return {
@@ -269,6 +278,7 @@ function mapearNotas(filas: FilaNota[]): NotaVenta[] {
       estado: r.estado === 'facturada' ? 'facturada' : 'pendiente',
       visacion: r.visacion ?? null,
       fecha_facturacion: r.fecha_facturacion ?? null,
+      ...(conTipo ? { tipo: r.tipo == null ? null : String(r.tipo) } : {}),
       ...(Number(r.prioridad) === 2 && r.codigo_coincide != null
         ? { codigo_coincide: r.codigo_coincide }
         : {}),
@@ -320,7 +330,7 @@ export function normalizarBusqueda(q: string): {
   };
 }
 
-function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false): string {
+function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false, todos = false): string {
   const extra = porCodigo
     ? `,
          c.codigo AS codigo_coincide,
@@ -341,9 +351,9 @@ function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false): string {
     : '';
   const porCodigoWhere = porCodigo ? '\n      OR c.codigo IS NOT NULL' : '';
   return `
-  ${camposNota(esquema)}${extra}
+  ${camposNota(esquema, todos)}${extra}
   FROM ${esquema}.movidcto m${lateral}
-  WHERE ${reglasModulo(esquema)}
+  WHERE ${todos ? reglasBuscador(esquema) : reglasModulo(esquema)}
     AND (($2::text IS NOT NULL AND ltrim(m.knumfoli::text,'0') LIKE ($2::text || '%'))
       OR ${TEXTO_CLIENTE} LIKE ('%' || $3::text || '%') ESCAPE '\\'${porCodigoWhere})`;
 }
@@ -353,11 +363,12 @@ export function construirConsultaBusqueda(
   q: string,
   hoy: string,
   limit = 8,
-  porCodigo = false
+  porCodigo = false,
+  todos = false
 ): { text: string; params: unknown[] } {
   const { patronNota, patronCliente, patronCodigo } = normalizarBusqueda(q);
   const bloques = (['vida', 'sanjh'] as EmpresaSlug[])
-    .map((e) => bloqueBusqueda(e, porCodigo))
+    .map((e) => bloqueBusqueda(e, porCodigo, todos))
     .join('\n  UNION ALL\n');
   if (!porCodigo) {
     const text = `SELECT n.*
@@ -376,11 +387,12 @@ LIMIT $5`;
 export async function buscarNotas(
   q: string,
   hoy: string,
-  porCodigo = false
+  porCodigo = false,
+  todos = false
 ): Promise<{ notas: NotaVenta[] }> {
-  const { text, params } = construirConsultaBusqueda(q, hoy, 8, porCodigo);
+  const { text, params } = construirConsultaBusqueda(q, hoy, 8, porCodigo, todos);
   const filas = (await sql.query(text, params)) as unknown as FilaNota[];
-  return { notas: mapearNotas(filas ?? []) };
+  return { notas: mapearNotas(filas ?? [], todos) };
 }
 
 type FilaCodigo = { empresa: string; codigo: string | null };
