@@ -25,8 +25,8 @@ L = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(L)
 
 FILAS_DBF = [
-    {"knumfoli": "002499", "kdocitem": " 1", "totalrea": 100},
-    {"knumfoli": "002499", "kdocitem": "2", "totalrea": 50},
+    {"knumfoli": "002499", "kdocitem": " 1", "docuzofr": "1", "totalrea": 100},
+    {"knumfoli": "002499", "kdocitem": "2", "docuzofr": "1", "totalrea": 50},
 ]
 
 
@@ -66,7 +66,7 @@ class FakeCursor:
 
 class FakeConn:
     def __init__(self, pks=(), lineas_item=(), lineas_mov=(),
-                 columnas=("knumfoli", "kdocitem", "totalrea")):
+                 columnas=("knumfoli", "kdocitem", "docuzofr", "totalrea")):
         self.pks = list(pks)
         self.lineas_item = list(lineas_item)
         self.lineas_mov = list(lineas_mov)
@@ -92,7 +92,8 @@ class FakeConn:
 
 
 def correr(conn, argv, env=None, leer=lambda path: FILAS_DBF,
-           campos=lambda path: ["knumfoli", "kdocitem", "totalrea"]):
+           campos=lambda path: ["knumfoli", "kdocitem", "docuzofr",
+                                "totalrea"]):
     urls = []
 
     def conectar(url):
@@ -137,7 +138,7 @@ class TestDestino(unittest.TestCase):
 class TestDryRun(unittest.TestCase):
 
     def test_dry_run_solo_lee(self):
-        conn = FakeConn(pks=[("002499", "1"), ("002499", "2")])
+        conn = FakeConn(pks=[("002499", "1", "1"), ("002499", "2", "1")])
         rc, out, urls, conn = correr(
             conn, ["--empresa", "vida", "--tabla", "itemdcto"],
             env={"TEST_DATABASE_URL": "postgresql://pruebas"})
@@ -149,8 +150,8 @@ class TestDryRun(unittest.TestCase):
             for s in conn.sql))
 
     def test_dry_run_muestra_conteos(self):
-        conn = FakeConn(pks=[("002499", "1"), ("002499", "2"),
-                             ("002499", "9")])
+        conn = FakeConn(pks=[("002499", "1", "1"), ("002499", "2", "1"),
+                             ("002499", "9", "1")])
         rc, out, urls, conn = correr(
             conn, ["--empresa", "vida", "--tabla", "itemdcto"],
             env={"TEST_DATABASE_URL": "postgresql://pruebas"})
@@ -208,7 +209,8 @@ class TestApply(unittest.TestCase):
         self.assertIn("max-delete-rows", out)
 
     def test_apply_reutiliza_el_motor_con_el_limite(self):
-        conn = FakeConn(columnas=("knumfoli", "kdocitem", "totalrea"))
+        conn = FakeConn(columnas=("knumfoli", "kdocitem", "docuzofr",
+                                  "totalrea"))
         resultado = R.Resultado("OK", "", upsert=2, candidatos=3, limite=20000,
                                 borrados=3)
         with mock.patch.object(L.R, "reconciliar_tabla",

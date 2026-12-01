@@ -70,7 +70,7 @@ TABLAS = {
     "itemdcto": {
         "dbf_file": "itemdcto.dbf",
         "use_winfac_path": False,
-        "pk_columns": ["knumfoli", "kdocitem"],
+        "pk_columns": ["knumfoli", "kdocitem", "docuzofr"],
         "columnas": [
             "empresaa", "knumfoli", "id_tdocu", "docuzofr", "knumdocu",
             "codunico", "cantentr", "cantsali", "precdocd", "precread",

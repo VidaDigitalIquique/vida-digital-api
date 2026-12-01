@@ -44,18 +44,28 @@ class FakeDBF:
             yield record
 
 
+PK_POR_TABLA = {"itemdcto": ["knumfoli", "kdocitem", "docuzofr"],
+                "movidcto": ["knumfoli"]}
+
+
 class FakeCursor:
     def __init__(self, conn):
         self.conn = conn
         self._una = None
+        self._all = []
         self.rowcount = -1
 
     def execute(self, sql, params=None):
         self.conn.sentencias.append(sql)
+        if "key_column_usage" in sql:
+            self._all = [(c,) for c in self.conn.pks[params[1]]]
         if "count(*)" in sql:
             self._una = (self.conn.candidatos,)
         if sql.lstrip().startswith("DELETE"):
             self.rowcount = self.conn.candidatos
+
+    def fetchall(self):
+        return self._all
 
     def fetchone(self):
         return self._una
@@ -68,9 +78,10 @@ class FakeCursor:
 
 
 class FakeConn:
-    def __init__(self, candidatos=0):
+    def __init__(self, candidatos=0, pks=None):
         self.sentencias = []
         self.candidatos = candidatos
+        self.pks = {**PK_POR_TABLA, **(pks or {})}
         self.commits = 0
         self.rollbacks = 0
 
@@ -85,8 +96,8 @@ class FakeConn:
 
 
 def registros(*items):
-    return [{"KNUMFOLI": f, "KDOCITEM": d, "TOTALREA": t}
-            for f, d, t in items]
+    return [{"KNUMFOLI": f, "KDOCITEM": d, "DOCUZOFR": z, "TOTALREA": t}
+            for f, d, z, t in items]
 
 
 def correr(conn, records, schema="vida", tabla="itemdcto", env=None,
@@ -123,23 +134,23 @@ class TestLecturaDBF(unittest.TestCase):
             return sync.read_dbf("X:/fake.dbf", ["knumfoli", "kdocitem"])
 
     def test_espacios_a_ambos_lados_se_recortan(self):
-        rows = self.leer(registros(("000812", "  1", 10),
-                                   ("000812", "1  ", 20)))
+        rows = self.leer(registros(("000812", "  1", "1", 10),
+                                   ("000812", "1  ", "1", 20)))
         self.assertEqual([r["kdocitem"] for r in rows], ["1", "1"])
 
     def test_ceros_iniciales_se_preservan(self):
-        rows = self.leer(registros(("000812", "001", 10)))
+        rows = self.leer(registros(("000812", "001", "1", 10)))
         self.assertEqual(rows[0]["kdocitem"], "001")
 
     def test_pk_vacia_queda_en_none(self):
-        rows = self.leer(registros(("000812", "   ", 10)))
+        rows = self.leer(registros(("000812", "   ", "1", 10)))
         self.assertIsNone(rows[0]["kdocitem"])
 
     def test_excepcion_a_mitad_descarta_todo(self):
         with patch.object(
                 sync, "DBF",
-                lambda *a, **k: FakeDBF(registros(("000812", "1", 10),
-                                                  ("000812", "2", 20)),
+                lambda *a, **k: FakeDBF(registros(("000812", "1", "1", 10),
+                                                  ("000812", "2", "1", 20)),
                                         error_after=1)):
             rows = sync.read_dbf("X:/fake.dbf", ["knumfoli", "kdocitem"])
         self.assertEqual(rows, [])
@@ -159,7 +170,7 @@ class TestIntegracionMotor(unittest.TestCase):
 
     def test_itemdcto_upsert_sin_borrado_con_flag_apagado(self):
         conn = FakeConn(candidatos=5)
-        res, valores = correr(conn, registros(("000812", "  1", 10)))
+        res, valores = correr(conn, registros(("000812", "  1", "1", 10)))
         sql = " ".join(conn.sentencias)
         self.assertEqual(res, 1)
         self.assertIn("pg_advisory_xact_lock", sql)
@@ -171,7 +182,7 @@ class TestIntegracionMotor(unittest.TestCase):
 
     def test_itemdcto_borra_dentro_del_limite(self):
         conn = FakeConn(candidatos=2)
-        res, _ = correr(conn, registros(("000812", "1", 10)),
+        res, _ = correr(conn, registros(("000812", "1", "1", 10)),
                         env={"SYNC_DELETE_ENABLED": "true"})
         self.assertEqual(res, 1)
         self.assertTrue(any(s.lstrip().startswith("DELETE")
@@ -180,7 +191,7 @@ class TestIntegracionMotor(unittest.TestCase):
 
     def test_pk_vacia_no_escribe(self):
         conn = FakeConn(candidatos=5)
-        res, valores = correr(conn, registros(("000812", "   ", 10)),
+        res, valores = correr(conn, registros(("000812", "   ", "1", 10)),
                               env={"SYNC_DELETE_ENABLED": "true"})
         self.assertEqual(res, 0)
         self.assertEqual(valores, [])
@@ -190,8 +201,8 @@ class TestIntegracionMotor(unittest.TestCase):
 
     def test_lectura_incompleta_no_escribe(self):
         conn = FakeConn(candidatos=5)
-        res, valores = correr(conn, registros(("000812", "1", 10),
-                                              ("000812", "2", 20)),
+        res, valores = correr(conn, registros(("000812", "1", "1", 10),
+                                              ("000812", "2", "1", 20)),
                               env={"SYNC_DELETE_ENABLED": "true"},
                               error_after=1)
         self.assertEqual(res, 0)
@@ -202,7 +213,7 @@ class TestIntegracionMotor(unittest.TestCase):
     def test_archivo_cambiado_no_escribe(self):
         firmas = iter(["a", "b"])
         conn = FakeConn(candidatos=5)
-        res, valores = correr(conn, registros(("000812", "1", 10)),
+        res, valores = correr(conn, registros(("000812", "1", "1", 10)),
                               env={"SYNC_DELETE_ENABLED": "true"},
                               firma=lambda path: next(firmas))
         self.assertEqual(res, 0)
@@ -216,6 +227,19 @@ class TestIntegracionMotor(unittest.TestCase):
         self.assertEqual(res, 1)
         self.assertIn("ON CONFLICT (knumfoli)", valores[0][0])
         self.assertNotIn("kdocitem", " ".join(conn.sentencias))
+
+    def test_itemdcto_con_pk_vieja_no_escribe(self):
+        """Si la PK en la base sigue siendo la de 2 columnas, no se escribe."""
+        conn = FakeConn(candidatos=5,
+                        pks={"itemdcto": ["knumfoli", "kdocitem"]})
+        res, valores = correr(conn, registros(("000812", "1", "1", 10)),
+                              env={"SYNC_DELETE_ENABLED": "true"})
+        self.assertEqual(res, 0)
+        self.assertEqual(valores, [])
+        self.assertEqual(conn.commits, 0)
+        self.assertGreaterEqual(conn.rollbacks, 1)
+        self.assertFalse(any(s.lstrip().startswith("DELETE")
+                             for s in conn.sentencias))
 
 
 class TestRegresionOtrasTablas(unittest.TestCase):

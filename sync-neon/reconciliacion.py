@@ -10,9 +10,13 @@ borrado; el DELETE es opcional y conservador:
     SYNC_DELETE_ENABLED=false  (default)  -> nunca borra
     SYNC_DELETE_MAX_ROWS=100    (default) -> maximo absoluto por tabla/esquema
 
-Un snapshot invalido (vacio, PK invalida, duplicado con datos distintos,
-lectura fallida o archivo cambiado durante la lectura) no produce escrituras.
-El UPSERT y el DELETE comparten una unica transaccion por destino.
+Un snapshot invalido (vacio, demasiadas PK incompletas, demasiadas claves en
+conflicto, lectura fallida o archivo cambiado durante la lectura) no produce
+escrituras. Las filas con PK incompleta se omiten (con guarda de porcentaje);
+las claves con datos contradictorios van a cuarentena: no se upsertean pero si
+protegen del DELETE. El UPSERT y el DELETE comparten una unica transaccion por
+destino. Antes de leer el DBF se verifica que la PK real en Neon sea la
+configurada (ESQUEMA_DESACTUALIZADO = cero escrituras).
 """
 
 import os
@@ -24,11 +28,13 @@ from psycopg2.extras import execute_values
 
 LIMITE_DEFAULT = 100
 LOCK_TIMEOUT = "10s"
+OMITIDAS_PCT_DEFAULT = 5.0
+CONFLICTOS_MAX_DEFAULT = 25
 
 # Lista cerrada de destinos reconciliados: (schema, tabla) -> PK.
 DESTINOS = {
-    ("vida", "itemdcto"): ("knumfoli", "kdocitem"),
-    ("sanjh", "itemdcto"): ("knumfoli", "kdocitem"),
+    ("vida", "itemdcto"): ("knumfoli", "kdocitem", "docuzofr"),
+    ("sanjh", "itemdcto"): ("knumfoli", "kdocitem", "docuzofr"),
     ("vida", "movidcto"): ("knumfoli",),
     ("sanjh", "movidcto"): ("knumfoli",),
 }
@@ -48,20 +54,33 @@ class ConfigBorrado:
 
 
 @dataclass(frozen=True)
+class ConfigSnapshot:
+    max_omitidas_pct: float = OMITIDAS_PCT_DEFAULT
+    max_conflictos: int = CONFLICTOS_MAX_DEFAULT
+    advertencia: str = None
+
+
+@dataclass(frozen=True)
 class Snapshot:
-    filas: tuple      # filas normalizadas (dicts)
-    claves: frozenset
+    filas: tuple                # filas validas a upsert (sin omitidas ni cuarentena)
+    claves: frozenset           # claves validas
+    claves_conflicto: frozenset = frozenset()  # cuarentena: protegidas del DELETE
+    omitidas: int = 0           # filas descartadas por PK incompleta
+    conflictos: int = 0         # cantidad de claves en cuarentena
 
 
 @dataclass(frozen=True)
 class Resultado:
     estado: str       # OK | BORRADO_OMITIDO | SNAPSHOT_INVALIDO | LECTURA_INVALIDA |
-    #                   ARCHIVO_CAMBIO | DESTINO_NO_PERMITIDO | ERROR
+    #                   ARCHIVO_CAMBIO | DESTINO_NO_PERMITIDO |
+    #                   ESQUEMA_DESACTUALIZADO | ERROR
     motivo: str = ""
     upsert: int = 0
     candidatos: int = 0
     limite: int = 0
     borrados: int = 0
+    omitidas: int = 0
+    conflictos: int = 0
 
 
 def config_borrado(env=None) -> ConfigBorrado:
@@ -78,6 +97,29 @@ def config_borrado(env=None) -> ConfigBorrado:
         return ConfigBorrado(False, 0,
                              f"SYNC_DELETE_MAX_ROWS invalido: {crudo!r}")
     return ConfigBorrado(activo, limite)
+
+
+def config_snapshot(env=None) -> ConfigSnapshot:
+    """Lee las guardas del snapshot. Valores invalidos vuelven al default."""
+    env = os.environ if env is None else env
+    advertencias = []
+    crudo = env.get("SYNC_MAX_OMITTED_PCT", str(OMITIDAS_PCT_DEFAULT)).strip()
+    try:
+        pct = float(crudo)
+        if pct < 0 or pct > 100:
+            raise ValueError
+    except (TypeError, ValueError):
+        pct = OMITIDAS_PCT_DEFAULT
+        advertencias.append(f"SYNC_MAX_OMITTED_PCT invalido: {crudo!r}")
+    crudo = env.get("SYNC_MAX_CONFLICTS", str(CONFLICTOS_MAX_DEFAULT)).strip()
+    try:
+        conflictos = int(crudo)
+        if conflictos < 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        conflictos = CONFLICTOS_MAX_DEFAULT
+        advertencias.append(f"SYNC_MAX_CONFLICTS invalido: {crudo!r}")
+    return ConfigSnapshot(pct, conflictos, "; ".join(advertencias) or None)
 
 
 def destino_pk(schema: str, tabla: str):
@@ -97,29 +139,79 @@ def _texto_pk(valor):
     return None if valor is None else str(valor)
 
 
-def validar_snapshot(filas, pk_columns) -> Snapshot:
-    """Normaliza y valida el snapshot completo antes de cualquier escritura."""
+def validar_snapshot(filas, pk_columns, config=None, log=None) -> Snapshot:
+    """Normaliza y valida el snapshot completo antes de cualquier escritura.
+
+    Omite filas con PK incompleta (guarda de porcentaje) y manda a cuarentena
+    las claves con datos contradictorios (guarda de cantidad). Las claves en
+    cuarentena no se upsertean pero si protegen del DELETE.
+    """
+    log = log or logging.getLogger(__name__)
+    config = config or ConfigSnapshot()
     if not filas:
         raise SnapshotInvalido("snapshot vacio")
-    unicas = {}
+    total = len(filas)
+    unicas, conflictos, omitidas = {}, set(), 0
     for fila in filas:
-        normal = {}
+        normal, incompleta = {}, False
         for col in pk_columns:
             texto = _texto_pk(fila.get(col))
             if texto is None:
-                raise SnapshotInvalido(f"PK invalida en columna {col}")
+                incompleta = True
             normal[col] = texto
+        if incompleta:
+            omitidas += 1
+            continue
         for col, valor in fila.items():
             if col not in pk_columns:
                 normal[col] = _norm(valor)
         clave = tuple(normal[c] for c in pk_columns)
+        if clave in conflictos:
+            continue
         previa = unicas.get(clave)
         if previa is None:
             unicas[clave] = normal
         elif previa != normal:
-            raise SnapshotInvalido(
-                f"PK duplicada con datos distintos: {clave}")
-    return Snapshot(tuple(unicas.values()), frozenset(unicas))
+            conflictos.add(clave)
+            unicas.pop(clave, None)
+    if not unicas:
+        raise SnapshotInvalido(
+            f"no queda ninguna fila valida (omitidas {omitidas}/{total}, "
+            f"conflictos {len(conflictos)})")
+    pct = omitidas * 100.0 / total
+    if pct > config.max_omitidas_pct:
+        raise SnapshotInvalido(
+            f"PK omitidas {omitidas}/{total} = {pct:.1f}% > "
+            f"{config.max_omitidas_pct}%")
+    if len(conflictos) > config.max_conflictos:
+        raise SnapshotInvalido(
+            f"claves en conflicto {len(conflictos)} > {config.max_conflictos}")
+    if omitidas:
+        log.info(f"  {omitidas} filas omitidas por PK incompleta ({pct:.2f}%)")
+    if conflictos:
+        ordenadas = sorted(conflictos)
+        lista = ", ".join(str(c) for c in ordenadas[:20])
+        if len(ordenadas) > 20:
+            lista += f" ... y {len(ordenadas) - 20} mas"
+        log.warning(
+            f"  {len(conflictos)} claves en conflicto (cuarentena): {lista}")
+    return Snapshot(tuple(unicas.values()), frozenset(unicas),
+                    frozenset(conflictos), omitidas, len(conflictos))
+
+
+def pk_actual(conn, schema, tabla):
+    """PK real declarada en Neon, en orden de columnas; None si no hay."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT kcu.column_name FROM information_schema.table_constraints tc "
+            "JOIN information_schema.key_column_usage kcu "
+            "ON kcu.constraint_name = tc.constraint_name "
+            "AND kcu.constraint_schema = tc.constraint_schema "
+            "WHERE tc.constraint_type = 'PRIMARY KEY' "
+            "AND tc.table_schema = %s AND tc.table_name = %s "
+            "ORDER BY kcu.ordinal_position", (schema, tabla))
+        filas = cur.fetchall()
+    return tuple(f[0] for f in filas) or None
 
 
 def _ident(nombre: str) -> str:
@@ -140,13 +232,14 @@ def reconciliar_destino(conn, schema: str, tabla: str, columnas, leer_fn,
 
 
 def reconciliar_tabla(conn, schema: str, tabla: str, columnas, pk_columns,
-                      leer_fn, firma_fn=None, config=None,
-                      log=None) -> Resultado:
+                      leer_fn, firma_fn=None, config=None, log=None,
+                      pk_fn=None) -> Resultado:
     """UPSERT + DELETE opcional de un destino en una sola transaccion.
 
-    Serializa con un advisory lock ANTES de leer el DBF. Si el snapshot no es
-    valido no escribe nada. Si el flag/limite bloquea el borrado, conserva el
-    UPSERT y devuelve BORRADO_OMITIDO con el motivo.
+    Serializa con un advisory lock ANTES de leer el DBF. Si la PK real en Neon
+    no coincide con la configurada, no lee el DBF y no escribe nada. Si el
+    snapshot no es valido no escribe nada. Si el flag/limite bloquea el borrado,
+    conserva el UPSERT y devuelve BORRADO_OMITIDO con el motivo.
     """
     log = log or logging.getLogger(__name__)
     config = config or config_borrado()
@@ -162,6 +255,17 @@ def reconciliar_tabla(conn, schema: str, tabla: str, columnas, pk_columns,
                 "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
                 (schema, tabla))
 
+            real = (pk_fn or (lambda: pk_actual(conn, schema, tabla)))()
+            if real is None or tuple(real) != tuple(pk_columns):
+                conn.rollback()
+                log.error(
+                    f"  ESQUEMA_DESACTUALIZADO {destino}: PK real {real} "
+                    f"!= PK configurada {tuple(pk_columns)}; no se escribio nada")
+                return Resultado(
+                    "ESQUEMA_DESACTUALIZADO",
+                    f"PK real {real} != PK configurada {tuple(pk_columns)}; "
+                    "no se escribio nada")
+
             firma_inicial = firma_fn() if firma_fn else None
             try:
                 filas = leer_fn()
@@ -174,8 +278,12 @@ def reconciliar_tabla(conn, schema: str, tabla: str, columnas, pk_columns,
                 log.warning(f"  {destino}: archivo cambio durante la lectura")
                 return Resultado("ARCHIVO_CAMBIO", "el archivo cambio durante la lectura")
 
+            snap_config = config_snapshot()
+            if snap_config.advertencia:
+                log.warning(f"  {destino}: {snap_config.advertencia}")
             try:
-                snapshot = validar_snapshot(filas, pk_columns)
+                snapshot = validar_snapshot(filas, pk_columns,
+                                            config=snap_config, log=log)
             except SnapshotInvalido as e:
                 conn.rollback()
                 log.warning(f"  {destino}: snapshot invalido: {e}")
@@ -196,7 +304,8 @@ def reconciliar_tabla(conn, schema: str, tabla: str, columnas, pk_columns,
             execute_values(
                 cur,
                 f"INSERT INTO rea_pk ({', '.join(pk_columns)}) VALUES %s",
-                list(snapshot.claves), page_size=500)
+                list(snapshot.claves | snapshot.claves_conflicto),
+                page_size=500)
 
             condicion = " AND ".join(
                 f"t.{c}::text = p.{c}" for c in pk_columns)
@@ -228,11 +337,17 @@ def reconciliar_tabla(conn, schema: str, tabla: str, columnas, pk_columns,
                 f"candidatos={candidatos}, limite={config.limite}; "
                 f"UPSERT conservado ({len(snapshot.filas)} filas)")
             return Resultado("BORRADO_OMITIDO", motivo,
-                             len(snapshot.filas), candidatos, config.limite)
+                             len(snapshot.filas), candidatos, config.limite,
+                             omitidas=snapshot.omitidas,
+                             conflictos=snapshot.conflictos)
         log.info(f"  {destino}: upsert={len(snapshot.filas)}, "
-                 f"borrados={borrados}, candidatos={candidatos}")
+                 f"borrados={borrados}, candidatos={candidatos}, "
+                 f"omitidas={snapshot.omitidas}, "
+                 f"conflictos={snapshot.conflictos}")
         return Resultado("OK", "", len(snapshot.filas), candidatos,
-                         config.limite, borrados)
+                         config.limite, borrados,
+                         omitidas=snapshot.omitidas,
+                         conflictos=snapshot.conflictos)
     except Exception as e:
         conn.rollback()
         log.error(f"  ERROR {destino}: {e}")
