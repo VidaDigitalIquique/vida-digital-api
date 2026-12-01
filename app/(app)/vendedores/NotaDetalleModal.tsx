@@ -5,13 +5,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ImageWithFallback } from '@/components/ImageWithFallback';
 import { fechaDiaCL } from '@/lib/fechas';
 import { formatUSD } from '@/lib/utils';
-import { gananciaLinea, porcentajeGananciaNota, porcentajeSobreCosto, totalGanancia, type DetalleNota, type LineaDetalle } from '@/lib/vendedores-detalle';
+import { esVenta, etiquetaTipo, gananciaLinea, porcentajeGananciaNota, porcentajeSobreCosto, totalGanancia, type DetalleNota, type LineaDetalle } from '@/lib/vendedores-detalle';
 
 const COLUMNAS = ['IMAGEN', 'CÓDIGO', 'COSTO', '% SOBRE EL COSTO', 'CANTIDAD (cajas)', 'PRECIO DE VENTA', 'GANANCIA USD'];
 
 interface Props {
   empresa: 'vida' | 'sanjh';
   nota: string;
+  tipo?: string | null;
   onClose: () => void;
 }
 
@@ -40,8 +41,9 @@ function Imagen({ linea, empresa }: { linea: LineaDetalle; empresa: 'vida' | 'sa
   );
 }
 
-function Contenido({ detalle }: { detalle: DetalleNota }) {
+function Contenido({ detalle, tipo }: { detalle: DetalleNota; tipo: string | null }) {
   const pctNota = porcentajeGananciaNota(detalle.lineas);
+  const venta = esVenta(tipo);
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -51,10 +53,11 @@ function Contenido({ detalle }: { detalle: DetalleNota }) {
         <Dato etiqueta="Cliente factura" valor={detalle.cliente_factura || '—'} />
         <Dato etiqueta="Vendedor" valor={detalle.vendedor} />
         <Dato etiqueta="Fecha de venta" valor={fechaDiaCL(detalle.fecha_venta)} />
+        {tipo != null && <Dato etiqueta="Tipo de documento" valor={etiquetaTipo(tipo)} />}
         <Dato etiqueta="Estado" valor={detalle.estado === 'facturada' ? 'Facturada' : 'Pendiente'} />
         <Dato etiqueta="Visación" valor={detalle.visacion ?? '—'} />
         <Dato etiqueta="Fecha de visación" valor={detalle.fecha_visacion ? fechaDiaCL(detalle.fecha_visacion) : '—'} />
-        <Dato etiqueta="Total real" valor={formatUSD(detalle.total_usd)} />
+        <Dato etiqueta={venta ? 'Total real' : 'Total líneas (USD)'} valor={formatUSD(detalle.total_usd)} />
       </dl>
 
       <div className="w-full min-w-0 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
@@ -91,11 +94,13 @@ function Contenido({ detalle }: { detalle: DetalleNota }) {
         </table>
       </div>
 
-      <p className="text-right text-sm font-medium">
-        Total ganancia: {formatUSD(totalGanancia(detalle.lineas))} ({pctNota === null ? '—' : `${pctNota.toFixed(2)} %`})
-      </p>
+      {venta && (
+        <p className="text-right text-sm font-medium">
+          Total ganancia: {formatUSD(totalGanancia(detalle.lineas))} ({pctNota === null ? '—' : `${pctNota.toFixed(2)} %`})
+        </p>
+      )}
 
-      {detalle.diferencia_usd !== null && (
+      {venta && detalle.diferencia_usd !== null && (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-400">
           Esta nota tiene líneas en el sistema que no suman al total de WinFac (diferencia USD{' '}
           {formatUSD(detalle.diferencia_usd)}): la ganancia por línea puede incluir productos que no son
@@ -106,16 +111,18 @@ function Contenido({ detalle }: { detalle: DetalleNota }) {
   );
 }
 
-export function NotaDetalleModal({ empresa, nota, onClose }: Props) {
+export function NotaDetalleModal({ empresa, nota, tipo, onClose }: Props) {
   const [detalle, setDetalle] = useState<DetalleNota | null>(null);
   const [error, setError] = useState(false);
   const pedido = useRef(0);
+  // Prop ?tipo= (buscador) o el que devuelve la respuesta con el flag ON; sin tipo todo como hoy.
+  const tipoEfectivo = tipo ?? detalle?.tipo ?? null;
 
   useEffect(() => {
     const id = ++pedido.current;
     setDetalle(null);
     setError(false);
-    fetch(`/api/vendedores/notas/${empresa}/${nota}`)
+    fetch(`/api/vendedores/notas/${empresa}/${nota}${tipo != null ? `?tipo=${tipo}` : ''}`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
@@ -126,20 +133,22 @@ export function NotaDetalleModal({ empresa, nota, onClose }: Props) {
       .catch(() => {
         if (id === pedido.current) setError(true);
       });
-  }, [empresa, nota]);
+  }, [empresa, nota, tipo]);
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && onClose()}>
       <DialogContent className="max-h-[92vh] w-[95vw] max-w-[95vw] overflow-y-auto sm:max-h-[90vh] sm:max-w-7xl">
         <DialogHeader>
-          <DialogTitle>Detalle de nota {nota}</DialogTitle>
+          <DialogTitle>
+            {tipoEfectivo != null ? `Nota ${nota} · ${etiquetaTipo(tipoEfectivo)}` : `Detalle de nota ${nota}`}
+          </DialogTitle>
         </DialogHeader>
         {error ? (
           <p className="py-6 text-center text-red-600">Error al cargar el detalle de la nota.</p>
         ) : !detalle ? (
           <p className="py-6 text-center text-zinc-400">Cargando detalle...</p>
         ) : (
-          <Contenido detalle={detalle} />
+          <Contenido detalle={detalle} tipo={tipoEfectivo} />
         )}
       </DialogContent>
     </Dialog>

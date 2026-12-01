@@ -24,6 +24,7 @@ type Fila = {
   visacion: string | null;
   fecha_facturacion: string | null;
   codigo_coincide?: string | null;
+  tipo?: string | null;
 };
 
 function fila(over: Partial<Fila> = {}): Fila {
@@ -83,7 +84,7 @@ function mockApp(opts: { buscador?: (url: string) => Promise<unknown>; notas?: u
       );
     }
     if (esDetalle(u)) {
-      const [, empresa, nota] = u.match(/notas\/([^/]+)\/([^/]+)$/)!;
+      const [, empresa, nota, tipo] = u.match(/notas\/([^/]+)\/([^/?]+)(?:\?tipo=([^&]*))?$/)!;
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -91,6 +92,7 @@ function mockApp(opts: { buscador?: (url: string) => Promise<unknown>; notas?: u
           ...fila(),
           empresa,
           nota,
+          tipo: tipo ?? null,
           cliente_factura: 'ANGELA PEREZ SPA',
           fecha_visacion: null,
           lineas: [],
@@ -472,6 +474,159 @@ describe('buscador: codigo de producto (s26)', () => {
     mockApp({ notas: [] });
     render(<VendedoresClient buscadorActivo buscadorCodigoActivo />);
     expect(await screen.findByRole('combobox', { name: NOMBRE_LARGO })).toBeInTheDocument();
+  });
+});
+
+describe('buscador: tipo de documento (s10i-3 R7)', () => {
+  const conTipos = () =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        notas: [
+          fila({ nota: '000703', tipo: '301' }),
+          fila({ nota: '002510', tipo: '203' }),
+          fila({ nota: '002511' }),
+          fila({ nota: '002512', tipo: '900' }),
+        ],
+      }),
+    });
+
+  it('cada opcion con tipo muestra su badge: Traspaso, Venta y Movimiento; sin tipo no lleva badge', async () => {
+    jest.useFakeTimers();
+    mockBuscar(conTipos);
+    render(<BuscadorNotas puedeVerDetalle />);
+
+    fireEvent.change(combo(), { target: { value: '25' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+
+    const opciones = screen.getAllByRole('option');
+    const textos = opciones.map(
+      (o) => within(o).queryByText(/^(Traspaso|Venta|Movimiento)$/)?.textContent ?? null
+    );
+    // la 3a (002511) no trae tipo: flag OFF identico a hoy, sin badge
+    expect(textos).toEqual(['Traspaso', 'Venta', null, 'Movimiento']);
+    for (const opcion of opciones) {
+      const badge = within(opcion).queryByText(/^(Traspaso|Venta|Movimiento)$/);
+      if (!badge) continue;
+      expect(badge.tagName).toBe('SPAN');
+      // sin colores nuevos: verde/rojo/reservados al Estado
+      expect(badge.className).not.toMatch(/green|red|rose|emerald|amber/);
+    }
+    expect(opciones[0]).toHaveTextContent('20-11-2026');
+    expect(opciones[0]).toHaveTextContent('$1,234.50');
+  });
+
+  it('click propaga el tipo a onVerDetalle', async () => {
+    jest.useFakeTimers();
+    const onVerDetalle = jest.fn();
+    mockBuscar(conTipos);
+    render(<BuscadorNotas puedeVerDetalle onVerDetalle={onVerDetalle} />);
+
+    fireEvent.change(combo(), { target: { value: '703' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+    fireEvent.click(screen.getAllByRole('option')[0]);
+
+    expect(onVerDetalle).toHaveBeenCalledWith('vida', '000703', '301');
+  });
+
+  it('misma empresa y nota con tipos distintos: dos opciones distinguibles', async () => {
+    jest.useFakeTimers();
+    const onVerDetalle = jest.fn();
+    mockBuscar(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          notas: [
+            fila({ nota: '000703', tipo: '301' }),
+            fila({ nota: '000703', tipo: '203' }),
+          ],
+        }),
+      })
+    );
+    render(<BuscadorNotas puedeVerDetalle onVerDetalle={onVerDetalle} />);
+
+    fireEvent.change(combo(), { target: { value: '703' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+
+    const opciones = screen.getAllByRole('option');
+    expect(opciones).toHaveLength(2);
+    fireEvent.click(opciones[1]);
+    expect(onVerDetalle).toHaveBeenCalledWith('vida', '000703', '203');
+  });
+
+  it('respaldo sin permiso: Tipo de documento, Total lineas y aria-label con tipo', async () => {
+    jest.useFakeTimers();
+    mockBuscar(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ notas: [fila({ nota: '000703', tipo: '301' })] }),
+      })
+    );
+    render(<BuscadorNotas puedeVerDetalle={false} />);
+
+    fireEvent.change(combo(), { target: { value: '703' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+    fireEvent.click(screen.getByRole('option'));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Nota 000703 · Traspaso' });
+    expect(within(dialogo).getByText('Tipo de documento')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Traspaso')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Total líneas (USD)')).toBeInTheDocument();
+    expect(within(dialogo).queryByText('Total USD')).toBeNull();
+  });
+
+  it('sin tipo el respaldo queda igual que hoy', async () => {
+    jest.useFakeTimers();
+    mockBuscar();
+    render(<BuscadorNotas puedeVerDetalle={false} />);
+
+    fireEvent.change(combo(), { target: { value: 'ang' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+    fireEvent.click(screen.getByRole('option'));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Nota 002578' });
+    expect(within(dialogo).queryByText('Tipo de documento')).toBeNull();
+    expect(within(dialogo).getByText('Total USD')).toBeInTheDocument();
+  });
+
+  it('integracion: abrir un traspaso pide el detalle con ?tipo= y titula con el tipo', async () => {
+    jest.useFakeTimers();
+    const fn = mockApp({
+      buscador: () =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ notas: [fila({ nota: '000703', tipo: '301' })] }),
+        }),
+    });
+    render(<VendedoresClient puedeVerDetalle buscadorActivo />);
+    await waitFor(() => expect(llamadasA(fn, esTabla)).toHaveLength(1));
+
+    fireEvent.change(combo(), { target: { value: '703' } });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option'));
+
+    expect(await screen.findByText('Nota 000703 · Traspaso')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        fn.mock.calls.some(([u]) => String(u) === '/api/vendedores/notas/vida/000703?tipo=301')
+      ).toBe(true)
+    );
   });
 });
 

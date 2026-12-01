@@ -2,6 +2,7 @@ import { sql } from '@/lib/db';
 import { schemaDeEmpresa } from '@/lib/ventas-producto';
 import {
   diferenciaNota,
+  esVenta,
   sumaLineas,
   type DetalleNota,
   type LineaDetalle,
@@ -514,7 +515,10 @@ export async function fetchDetalleNota(
     total_linea: Number(r.total_linea) || 0, imagen_url: r.imagen_url ?? null,
   }));
 
-  const total = Number(cab.total_usd) || 0;
+  // No-venta (traspaso/movimiento): el total de WinFac no aplica (D13/D14 son de ventas);
+  // se usa la suma de lineas y no hay diferencia que avisar. Flag OFF: todo como hoy.
+  const noVenta = todos && !esVenta(cab.tipo);
+  const total = noVenta ? sumaLineas(lineasMapeadas) : Number(cab.total_usd) || 0;
   const detalle: DetalleNota = {
     empresa: esquema, empresa_nombre: NOMBRE_EMPRESA[esquema],
     nota: String(cab.nota), fecha_venta: String(cab.fecha_venta),
@@ -522,7 +526,8 @@ export async function fetchDetalleNota(
     vendedor: cab.vendedor ?? '', total_usd: total,
     estado: cab.estado === 'facturada' ? 'facturada' : 'pendiente',
     visacion: cab.visacion ?? null, fecha_visacion: cab.fecha_visacion ?? null,
-    lineas: lineasMapeadas, diferencia_usd: diferenciaNota(total, sumaLineas(lineasMapeadas)),
+    lineas: lineasMapeadas,
+    diferencia_usd: noVenta ? null : diferenciaNota(total, sumaLineas(lineasMapeadas)),
   };
   // Flag OFF: el objeto (y su JSON) queda identico al actual, sin la clave tipo.
   return todos ? { ...detalle, tipo: cab.tipo ?? null } : detalle;

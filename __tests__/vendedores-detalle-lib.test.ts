@@ -9,6 +9,9 @@ import {
   sumaLineas,
   totalGanancia,
   diferenciaNota,
+  TIPOS_VENTA,
+  esVenta,
+  etiquetaTipo,
   type LineaDetalle,
 } from '@/lib/vendedores-detalle';
 import { construirConsultaDetalle, fetchDetalleNota } from '@/lib/vendedores-notas';
@@ -291,5 +294,69 @@ describe('s10i-2 R4/R5 — fetchDetalleNota con tipo', () => {
     expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '003816']);
     expect(queryMock.mock.calls[1][1]).toEqual(['003816']);
     expect(d).not.toHaveProperty('tipo');
+  });
+});
+
+// s10i-3 — R6: un no-venta no dispara el aviso D13/D14.
+describe('s10i-3 R6 — helpers de tipo', () => {
+  it('TIPOS_VENTA son 203, 551 y 554', () => {
+    expect(TIPOS_VENTA).toEqual(['203', '551', '554']);
+  });
+
+  it('esVenta: ventas y sin tipo -> true; traspaso/otro -> false', () => {
+    expect(esVenta('203')).toBe(true);
+    expect(esVenta('551')).toBe(true);
+    expect(esVenta('554')).toBe(true);
+    expect(esVenta(null)).toBe(true);
+    expect(esVenta(undefined)).toBe(true);
+    expect(esVenta('301')).toBe(false);
+    expect(esVenta('900')).toBe(false);
+  });
+
+  it('etiquetaTipo: Venta / Traspaso / Movimiento', () => {
+    expect(etiquetaTipo('203')).toBe('Venta');
+    expect(etiquetaTipo(null)).toBe('Venta');
+    expect(etiquetaTipo(undefined)).toBe('Venta');
+    expect(etiquetaTipo('301')).toBe('Traspaso');
+    expect(etiquetaTipo('900')).toBe('Movimiento');
+  });
+});
+
+describe('s10i-3 R6 — fetchDetalleNota no-venta', () => {
+  it('traspaso (301): total = suma de lineas y diferencia_usd null', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '000703', total_usd: 500, tipo: '301' }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '120', imagen_url: null },
+        { codigo: 'B', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '80', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', '301', true);
+    expect(d?.total_usd).toBe(200);
+    expect(d?.diferencia_usd).toBeNull();
+  });
+
+  it('venta (203): conserva el total de WinFac y la diferencia', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '002510', total_usd: 500, tipo: '203' }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '620', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '002510', '2026-11-11', '203', true);
+    expect(d?.total_usd).toBe(500);
+    expect(d?.diferencia_usd).toBeCloseTo(120, 10);
+  });
+
+  it('flag OFF sin tipo se trata como venta: total y diferencia como hoy', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '002499', total_usd: 2550 }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '2731.5', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '002499', '2026-11-11');
+    expect(d?.total_usd).toBe(2550);
+    expect(d?.diferencia_usd).toBeCloseTo(181.5, 10);
   });
 });

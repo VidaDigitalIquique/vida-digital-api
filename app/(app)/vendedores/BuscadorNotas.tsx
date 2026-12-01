@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fechaDiaCL } from '@/lib/fechas';
 import { formatUSD } from '@/lib/utils';
+import { esVenta, etiquetaTipo } from '@/lib/vendedores-detalle';
 import type { NotaVenta } from '@/lib/vendedores-notas';
 
 interface CodigoCoincide {
@@ -13,7 +14,7 @@ interface CodigoCoincide {
 
 interface Props {
   puedeVerDetalle: boolean;
-  onVerDetalle?: (empresa: 'vida' | 'sanjh', nota: string) => void;
+  onVerDetalle?: (empresa: 'vida' | 'sanjh', nota: string, tipo?: string | null) => void;
   onVerHistorial?: (empresa: 'vida' | 'sanjh', codigo: string) => void;
   buscadorCodigoActivo?: boolean;
 }
@@ -85,8 +86,10 @@ export function BuscadorNotas({
 
   const elegir = (n: NotaVenta) => {
     setAbierto(false); setActivo(-1);
-    if (puedeVerDetalle) onVerDetalle?.(n.empresa, n.nota);
-    else setCabecera(n);
+    // Sin tipo (flag OFF) se llama como hoy: con 2 argumentos.
+    if (!puedeVerDetalle) setCabecera(n);
+    else if (n.tipo != null) onVerDetalle?.(n.empresa, n.nota, n.tipo);
+    else onVerDetalle?.(n.empresa, n.nota);
   };
 
   const abrirHistorial = (c: CodigoCoincide) => {
@@ -121,7 +124,9 @@ export function BuscadorNotas({
     ? [
         ['Empresa', cabecera.empresa_nombre], ['Cliente', cabecera.cliente],
         ['Vendedor', cabecera.vendedor], ['Fecha venta', fechaDiaCL(cabecera.fecha_venta)],
-        ['Total USD', formatUSD(cabecera.total_usd)], ['Estado', estadoTexto(cabecera.estado)],
+        ...(cabecera.tipo != null ? [['Tipo de documento', etiquetaTipo(cabecera.tipo)]] : []),
+        [esVenta(cabecera.tipo) ? 'Total USD' : 'Total líneas (USD)', formatUSD(cabecera.total_usd)],
+        ['Estado', estadoTexto(cabecera.estado)],
         ['N° visación', cabecera.visacion ?? '—'],
         ['Facturación', cabecera.fecha_facturacion ? fechaDiaCL(cabecera.fecha_facturacion) : '—'],
       ]
@@ -177,7 +182,7 @@ export function BuscadorNotas({
                 const i = codigosVisibles.length + j;
                 return (
                   <li
-                    key={`${n.empresa}-${n.nota}`}
+                    key={`${n.empresa}-${n.nota}-${n.tipo ?? ''}`}
                     id={opcionId(i)}
                     role="option"
                     aria-selected={i === activo}
@@ -192,6 +197,11 @@ export function BuscadorNotas({
                       <span className="font-medium">{n.cliente}</span>
                     </div>
                     <div className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
+                      {n.tipo != null && (
+                        <span className="rounded border border-zinc-300 px-1.5 font-medium dark:border-zinc-700">
+                          {etiquetaTipo(n.tipo)}
+                        </span>
+                      )}
                       <span>{fechaDiaCL(n.fecha_venta)}</span>
                       <span>{formatUSD(n.total_usd)}</span>
                       <span className={n.estado === 'facturada' ? 'font-medium text-green-600 dark:text-green-400' : 'font-medium text-red-600 dark:text-red-400'}>
@@ -216,11 +226,13 @@ export function BuscadorNotas({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={`Nota ${cabecera.nota}`}
+            aria-label={cabecera.tipo != null ? `Nota ${cabecera.nota} · ${etiquetaTipo(cabecera.tipo)}` : `Nota ${cabecera.nota}`}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg rounded-md bg-white p-4 shadow-xl dark:bg-zinc-950"
           >
-            <h2 className="mb-3 text-lg font-bold">Nota {cabecera.nota}</h2>
+            <h2 className="mb-3 text-lg font-bold">
+              {cabecera.tipo != null ? `Nota ${cabecera.nota} · ${etiquetaTipo(cabecera.tipo)}` : `Nota ${cabecera.nota}`}
+            </h2>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {datos.map(([etiqueta, valor]) => (
                 <div key={etiqueta}>
