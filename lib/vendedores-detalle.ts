@@ -16,6 +16,7 @@ export interface DetalleNota {
   empresa: 'vida' | 'sanjh';
   empresa_nombre: string;
   nota: string;
+  tipo?: string | null; // id_tdocu; ausente con el flag OFF (compatibilidad)
   fecha_venta: string;
   cliente: string;
   cliente_factura: string;

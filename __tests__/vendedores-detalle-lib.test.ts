@@ -234,3 +234,62 @@ describe('fetchDetalleNota', () => {
     expect(text).not.toContain('DROP TABLE');
   });
 });
+
+// s10i-2 — R4: identidad del documento; R5: tipo opcional.
+describe('s10i-2 R4 — consulta con identidad de documento (flag ON)', () => {
+  it('cabecera: reglasBuscador, columna tipo y $3 opcional', () => {
+    const { cabecera } = construirConsultaDetalle('vida', true);
+    expect(cabecera).toContain('m.fechanvt <= $1::date');
+    expect(cabecera).toContain('m.id_tdocu::text AS tipo');
+    expect(cabecera).toContain('($3::text IS NULL OR m.id_tdocu = $3)');
+    expect(cabecera).not.toContain("m.tipomovi='V'");
+    expect(cabecera).not.toContain("NOT IN ('PABLO BRAVO','EMPRESA')");
+  });
+
+  it('lineas: filtran por el id_tdocu de la cabecera, sin docuzofr', () => {
+    const { lineas } = construirConsultaDetalle('vida', true);
+    expect(lineas).toContain('btrim(i.id_tdocu) = $2');
+    expect(lineas).not.toContain('docuzofr');
+  });
+
+  it('flag OFF conserva el SQL actual, sin tipo ni $3', () => {
+    const { cabecera, lineas } = construirConsultaDetalle('vida', false);
+    expect(cabecera).toBe(construirConsultaDetalle('vida').cabecera);
+    expect(lineas).toBe(construirConsultaDetalle('vida').lineas);
+    expect(cabecera).not.toContain('AS tipo');
+    expect(cabecera).not.toContain('$3');
+    expect(lineas).not.toContain('id_tdocu');
+  });
+});
+
+describe('s10i-2 R4/R5 — fetchDetalleNota con tipo', () => {
+  it('flag ON: [hoy, nota, tipo] a la cabecera y [nota, tipo_cabecera] a las lineas', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, tipo: '301' }])
+      .mockResolvedValueOnce([
+        { codigo: 'X', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '2', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', null, true);
+
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '000703', null]);
+    expect(queryMock.mock.calls[1][1]).toEqual(['000703', '301']);
+    expect(d?.tipo).toBe('301');
+  });
+
+  it('tipo pedido que no coincide: cabecera vacia -> null (404) sin consultar lineas', async () => {
+    queryMock.mockResolvedValueOnce([]);
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', '203', true);
+    expect(d).toBeNull();
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '000703', '203']);
+    expect(queryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('flag OFF: params actuales y JSON sin la clave tipo', async () => {
+    queryMock.mockResolvedValueOnce([CABECERA]).mockResolvedValueOnce([]);
+    const d = await fetchDetalleNota('sanjh', '003816', '2026-11-11');
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '003816']);
+    expect(queryMock.mock.calls[1][1]).toEqual(['003816']);
+    expect(d).not.toHaveProperty('tipo');
+  });
+});

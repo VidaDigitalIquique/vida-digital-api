@@ -430,7 +430,7 @@ LIMIT 6`;
 type FilaDetalle = {
   nota: string; fecha_venta: string; estado: string; total_usd: unknown;
   cliente: string | null; cliente_factura: string | null; vendedor: string | null;
-  visacion: string | null; fecha_visacion: string | null;
+  visacion: string | null; fecha_visacion: string | null; tipo?: string | null;
 };
 
 type FilaLineaDetalle = {
@@ -438,8 +438,21 @@ type FilaLineaDetalle = {
   cajas: unknown; total_linea: unknown; imagen_url: string | null;
 };
 
-export function construirConsultaDetalle(esquema: EmpresaSlug): { cabecera: string; lineas: string } {
+export function construirConsultaDetalle(
+  esquema: EmpresaSlug,
+  todos = false
+): { cabecera: string; lineas: string } {
   const empresaId = esquema === 'sanjh' ? 1 : 2; // vida=2, sanjh=1
+  // s10i-2: con el flag ON la cabecera acepta todos los movimientos y el tipo
+  // opcional; las lineas se identifican por (knumfoli + id_tdocu) — V2 confirmo
+  // que en la replica las lineas comparten id_tdocu con su cabecera.
+  const columnasTipo = todos ? ',\n       m.id_tdocu::text AS tipo' : '';
+  const reglasCabecera = todos
+    ? `${reglasBuscador(esquema)}\n  AND ($3::text IS NULL OR m.id_tdocu = $3)`
+    : reglasModulo(esquema);
+  const filtroLineas = todos
+    ? 'i.knumfoli = $1\n  AND btrim(i.id_tdocu) = $2'
+    : 'i.knumfoli = $1';
   return {
     cabecera: `SELECT m.knumfoli::text AS nota,
        to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha_venta,
@@ -450,9 +463,9 @@ export function construirConsultaDetalle(esquema: EmpresaSlug): { cabecera: stri
        CASE WHEN m.pestadot='3' AND btrim(COALESCE(m.visaadua,'')) <> ''
             THEN 'facturada' ELSE 'pendiente' END AS estado,
        NULLIF(btrim(COALESCE(m.visaadua,'')),'') AS visacion,
-       to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_visacion
+       to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_visacion${columnasTipo}
 FROM ${esquema}.movidcto m
-WHERE ${reglasModulo(esquema)}
+WHERE ${reglasCabecera}
   AND m.knumfoli = $2
 LIMIT 1`,
     // La imagen se trae con LATERAL + LIMIT 1: productos tiene una fila por
@@ -474,7 +487,7 @@ LEFT JOIN LATERAL (
   ORDER BY p.fecha_ingreso DESC NULLS LAST, p.id DESC
   LIMIT 1
 ) img ON true
-WHERE i.knumfoli = $1
+WHERE ${filtroLineas}
 ORDER BY i.kdocitem, i.codunico`,
   };
 }
@@ -483,14 +496,18 @@ ORDER BY i.kdocitem, i.codunico`,
 export async function fetchDetalleNota(
   esquema: EmpresaSlug,
   nota: string,
-  hoy: string
+  hoy: string,
+  tipo: string | null = null,
+  todos = false
 ): Promise<DetalleNota | null> {
-  const { cabecera, lineas } = construirConsultaDetalle(esquema);
-  const filas = (await sql.query(cabecera, [hoy, nota])) as unknown as FilaDetalle[];
+  const { cabecera, lineas } = construirConsultaDetalle(esquema, todos);
+  const paramsCabecera = todos ? [hoy, nota, tipo] : [hoy, nota];
+  const filas = (await sql.query(cabecera, paramsCabecera)) as unknown as FilaDetalle[];
   const cab = filas?.[0];
   if (!cab) return null;
 
-  const filasLineas = (await sql.query(lineas, [nota])) as unknown as FilaLineaDetalle[];
+  const paramsLineas = todos ? [nota, cab.tipo ?? null] : [nota];
+  const filasLineas = (await sql.query(lineas, paramsLineas)) as unknown as FilaLineaDetalle[];
   const lineasMapeadas: LineaDetalle[] = (filasLineas ?? []).map((r) => ({
     codigo: r.codigo ?? '', costo: Number(r.costo) || 0, precio: Number(r.precio) || 0,
     cajas: Number(r.cajas) || 0, unidades: Number(r.unidades) || 0,
@@ -498,7 +515,7 @@ export async function fetchDetalleNota(
   }));
 
   const total = Number(cab.total_usd) || 0;
-  return {
+  const detalle: DetalleNota = {
     empresa: esquema, empresa_nombre: NOMBRE_EMPRESA[esquema],
     nota: String(cab.nota), fecha_venta: String(cab.fecha_venta),
     cliente: cab.cliente ?? '', cliente_factura: cab.cliente_factura ?? '',
@@ -507,4 +524,6 @@ export async function fetchDetalleNota(
     visacion: cab.visacion ?? null, fecha_visacion: cab.fecha_visacion ?? null,
     lineas: lineasMapeadas, diferencia_usd: diferenciaNota(total, sumaLineas(lineasMapeadas)),
   };
+  // Flag OFF: el objeto (y su JSON) queda identico al actual, sin la clave tipo.
+  return todos ? { ...detalle, tipo: cab.tipo ?? null } : detalle;
 }
