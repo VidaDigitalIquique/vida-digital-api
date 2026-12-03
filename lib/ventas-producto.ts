@@ -40,6 +40,29 @@ type LineaRow = VentaRow & {
   costo: unknown;
 };
 
+async function patronesDe(schema: EmpresaVentas): Promise<string[]> {
+  const exclusiones = schema === "sanjh"
+    ? await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 1 AND activo = true`
+    : await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 2 AND activo = true`;
+  return (exclusiones as PatronRow[]).map(e => e.patron_nombre);
+}
+
+function aLineas(filas: unknown, patrones: string[]): LineaProducto[] {
+  return (filas as LineaRow[])
+    .filter(r => !patrones.some(p => r.cliente?.toUpperCase().includes(p.toUpperCase())))
+    .map(r => ({
+      fecha: String(r.fecha ?? ""),
+      nota: String(r.nota ?? ""),
+      cliente: r.cliente ?? null,
+      vendedor: r.vendedor ?? null,
+      cajas: Number(r.cajas) || 0,
+      unidades: Number(r.unidades) || 0,
+      precio: Number(r.precio),
+      costo: Number(r.costo) || 0,
+    }))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nota.localeCompare(a.nota));
+}
+
 /**
  * Unica fuente de verdad de "ventas registradas": el conteo de /api/kardex, las
  * filas del detalle y el historial por codigo salen de aqui, asi no pueden divergir.
@@ -48,10 +71,7 @@ export async function lineasDeProducto(
   schema: EmpresaVentas,
   codigo: string
 ): Promise<{ lineas: LineaProducto[]; patronesExcluidos: number }> {
-  const exclusiones = schema === "sanjh"
-    ? await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 1 AND activo = true`
-    : await sql`SELECT patron_nombre FROM kardex_clientes_excluidos WHERE empresa_id = 2 AND activo = true`;
-  const patrones = (exclusiones as PatronRow[]).map(e => e.patron_nombre);
+  const patrones = await patronesDe(schema);
 
   const filas = schema === "sanjh"
     ? await sql`
@@ -87,21 +107,55 @@ export async function lineasDeProducto(
           AND i.codunico = ${codigo}
       `;
 
-  const lineas: LineaProducto[] = (filas as LineaRow[])
-    .filter(r => !patrones.some(p => r.cliente?.toUpperCase().includes(p.toUpperCase())))
-    .map(r => ({
-      fecha: String(r.fecha ?? ""),
-      nota: String(r.nota ?? ""),
-      cliente: r.cliente ?? null,
-      vendedor: r.vendedor ?? null,
-      cajas: Number(r.cajas) || 0,
-      unidades: Number(r.unidades) || 0,
-      precio: Number(r.precio),
-      costo: Number(r.costo) || 0,
-    }))
-    .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.nota.localeCompare(a.nota));
+  return { lineas: aLineas(filas, patrones), patronesExcluidos: patrones.length };
+}
 
-  return { lineas, patronesExcluidos: patrones.length };
+/**
+ * Igual que lineasDeProducto pero el codigo se compara sin distinguir mayusculas ni
+ * espacios (como buscarCodigosExactos): el historial unificado no pierde una empresa
+ * si el mismo codigo esta escrito distinto. lineasDeProducto (kardex) no cambia.
+ */
+export async function lineasDeCodigoPlegado(
+  schema: EmpresaVentas,
+  codigo: string
+): Promise<{ lineas: LineaProducto[]; patronesExcluidos: number }> {
+  const patrones = await patronesDe(schema);
+
+  const filas = schema === "sanjh"
+    ? await sql`
+        SELECT i.precread AS precio,
+               i.cosunita AS costo,
+               i.tcancaja AS cajas,
+               i.cantsali AS unidades,
+               m.cliente,
+               m.vendedor,
+               m.knumfoli AS nota,
+               to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha
+        FROM sanjh.itemdcto i
+        INNER JOIN sanjh.movidcto m ON i.knumfoli = m.knumfoli
+        WHERE m.tipomovi = 'V'
+          AND i.precread > 0
+          AND i.cantsali > 0
+          AND upper(btrim(i.codunico)) = upper(btrim(${codigo}))
+      `
+    : await sql`
+        SELECT i.precread AS precio,
+               i.cosunita AS costo,
+               i.tcancaja AS cajas,
+               i.cantsali AS unidades,
+               m.cliente,
+               m.vendedor,
+               m.knumfoli AS nota,
+               to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha
+        FROM vida.itemdcto i
+        INNER JOIN vida.movidcto m ON i.knumfoli = m.knumfoli
+        WHERE m.tipomovi = 'V'
+          AND i.precread > 0
+          AND i.cantsali > 0
+          AND upper(btrim(i.codunico)) = upper(btrim(${codigo}))
+      `;
+
+  return { lineas: aLineas(filas, patrones), patronesExcluidos: patrones.length };
 }
 
 /** Mismo JSON y la misma firma que antes del slice s28: el costo NO se expone. */
