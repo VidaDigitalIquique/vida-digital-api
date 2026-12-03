@@ -202,3 +202,53 @@ describe('GET /api/vendedores/buscar con sugerencias de codigo', () => {
     await expect(res.json()).resolves.toEqual({ error: 'Error al consultar notas' });
   });
 });
+
+describe('historial unificado en el buscador (flag vendedores-historial-unificado)', () => {
+  const VIDA = { empresa: 'vida', codigo: 'AB-1' };
+  const SANJH = { empresa: 'sanjh', codigo: 'ab-1 ' };
+
+  async function codigos(filas: unknown[]) {
+    queryMock.mockResolvedValueOnce([NOTA]).mockResolvedValueOnce(filas);
+    return (await (await GET(req('q=ab-1'))).json()).codigos;
+  }
+
+  beforeAll(async () => {
+    GET = (await import('@/app/api/vendedores/buscar/route')).GET;
+  });
+
+  beforeEach(() => {
+    queryMock.mockReset();
+    flags['vendedores-buscador'] = true;
+    flags['vendedores-buscador-codigo'] = true;
+    flags['vendedores-historial-codigo'] = true;
+    flags['vendedores-historial-unificado'] = true;
+    sesion('admin');
+  });
+
+  it('flag ON: el mismo codigo en ambas empresas (otra mayuscula/espacios) sale como una sola opcion todas', async () => {
+    expect(await codigos([VIDA, SANJH])).toEqual([
+      { empresa: 'todas', empresa_nombre: 'Vida Digital y SANJH', codigo: 'AB-1' },
+    ]);
+  });
+
+  it('flag ON: codigo solo en sanjh = una opcion con el nombre SANJH', async () => {
+    expect(await codigos([SANJH])).toEqual([
+      { empresa: 'todas', empresa_nombre: 'SANJH', codigo: 'ab-1 ' },
+    ]);
+  });
+
+  it('flag ON: dos codigos distintos dan dos opciones', async () => {
+    expect(await codigos([VIDA, { empresa: 'sanjh', codigo: 'AB-2' }])).toEqual([
+      { empresa: 'todas', empresa_nombre: 'Vida Digital', codigo: 'AB-1' },
+      { empresa: 'todas', empresa_nombre: 'SANJH', codigo: 'AB-2' },
+    ]);
+  });
+
+  it('flag OFF: dos opciones, una por empresa, como hoy', async () => {
+    flags['vendedores-historial-unificado'] = false;
+    expect(await codigos([VIDA, SANJH])).toEqual([
+      { empresa: 'vida', empresa_nombre: 'Vida Digital', codigo: 'AB-1' },
+      { empresa: 'sanjh', empresa_nombre: 'SANJH', codigo: 'ab-1 ' },
+    ]);
+  });
+});

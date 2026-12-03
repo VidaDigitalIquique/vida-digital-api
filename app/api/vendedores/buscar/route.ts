@@ -4,7 +4,7 @@ import { authOptions } from '@/lib/auth';
 import flags from '@/config/feature-flags.json';
 import { hoyCL } from '@/lib/fechas';
 import { puedeVerVendedores } from '@/lib/roles';
-import { buscarCodigosExactos, buscarNotas } from '@/lib/vendedores-notas';
+import { buscarCodigosExactos, buscarNotas, unificarCodigos } from '@/lib/vendedores-notas';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +28,11 @@ export async function GET(request: Request) {
     const resultado = await buscarNotas(q, hoyCL(), porCodigo, todos);
     // Sin las DOS flags la respuesta es exactamente la de hoy (solo notas).
     if (porCodigo && flags['vendedores-historial-codigo']) {
-      return NextResponse.json({ ...resultado, codigos: await buscarCodigosExactos(q) });
+      const codigos = await buscarCodigosExactos(q);
+      return NextResponse.json({
+        ...resultado,
+        codigos: flags['vendedores-historial-unificado'] ? unificarCodigos(codigos) : codigos,
+      });
     }
     return NextResponse.json(resultado);
   } catch (error) {

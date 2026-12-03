@@ -428,6 +428,29 @@ LIMIT 6`;
     });
 }
 
+/**
+ * Historial unificado: una opcion por codigo (sin distinguir mayusculas ni espacios).
+ * Funcion pura; usa el texto del primer codigo encontrado.
+ */
+export function unificarCodigos(
+  codigos: { empresa: EmpresaSlug; empresa_nombre: string; codigo: string }[]
+): { empresa: 'todas'; empresa_nombre: string; codigo: string }[] {
+  const porCodigo = new Map<string, { codigo: string; empresas: Set<EmpresaSlug> }>();
+  for (const c of codigos) {
+    const clave = c.codigo.trim().toUpperCase();
+    const g = porCodigo.get(clave) ?? { codigo: c.codigo, empresas: new Set<EmpresaSlug>() };
+    g.empresas.add(c.empresa);
+    porCodigo.set(clave, g);
+  }
+  return Array.from(porCodigo.values()).map(({ codigo, empresas }) => ({
+    empresa: 'todas' as const,
+    empresa_nombre: empresas.size > 1
+      ? `${NOMBRE_EMPRESA.vida} y ${NOMBRE_EMPRESA.sanjh}`
+      : NOMBRE_EMPRESA[Array.from(empresas)[0]],
+    codigo,
+  }));
+}
+
 type FilaDetalle = {
   nota: string; fecha_venta: string; estado: string; total_usd: unknown;
   cliente: string | null; cliente_factura: string | null; vendedor: string | null;
