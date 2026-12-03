@@ -7,7 +7,7 @@ import { esVenta, etiquetaTipo } from '@/lib/vendedores-detalle';
 import type { NotaVenta } from '@/lib/vendedores-notas';
 
 interface CodigoCoincide {
-  empresa: 'vida' | 'sanjh';
+  empresa: 'vida' | 'sanjh' | 'todas';
   empresa_nombre: string;
   codigo: string;
 }
@@ -15,7 +15,7 @@ interface CodigoCoincide {
 interface Props {
   puedeVerDetalle: boolean;
   onVerDetalle?: (empresa: 'vida' | 'sanjh', nota: string, tipo?: string | null) => void;
-  onVerHistorial?: (empresa: 'vida' | 'sanjh', codigo: string) => void;
+  onVerHistorial?: (empresa: 'vida' | 'sanjh' | 'todas', codigo: string) => void;
   buscadorCodigoActivo?: boolean;
 }
 
