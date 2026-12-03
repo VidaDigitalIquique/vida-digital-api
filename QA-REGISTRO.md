@@ -504,3 +504,9 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 - [x] P-20261130-2040-1 (baja) HALLAZGO: OBS-1 — Primer Enter con GS-002 no abrió el Historial -> BACKLOG posible carrera con la carga de sugerencias en el primer Enter; no reproducible
 - [x] P-20261130-2040-2 (baja) HALLAZGO: OBS-2 — Historial anterior sigue visible al escribir otra búsqueda -> BACKLOG pulido del Historial: cerrar el Historial al escribir otra busqueda
 - [x] P-20261130-2040-3 (baja) HALLAZGO: OBS-3 — Encabezado cortado en la tabla de Comisiones (móvil) -> BACKLOG s30: tabla Comisiones cortada en movil (6 columnas), mismo criterio de Ganancia por periodo
+
+## 2026-12-03 16:37 - s31 - commit 6c4c197 - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s31
+- [x] P-20261203-1637-1 (media) HALLAZGO: EXP-1 — Filas repetidas en las tablas del Historial -> BACKLOG D14 preexistente (lineas duplicadas en sanjh.itemdcto; verificado por el Director en la base de pruebas; no es de s31)
+- [x] P-20261203-1637-2 (baja) HALLAZGO: EXP-2 — Nombre del cliente cortado a mitad de palabra en móvil -> BACKLOG pulido del Historial de codigo
+- [x] P-20261203-1637-3 (baja) HALLAZGO: EXP-3 — Cabecera apretada a 1024x768 -> BACKLOG cabecera a 1024 px (ajena a s31)

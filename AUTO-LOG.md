@@ -295,3 +295,10 @@
 - Historial: todas las filas visibles, sin scroll interno ni sticky. Decision de Pablo: una fila por venta (sin agrupar).
 - Ganancia por periodo: sin cortes en 390 px.
 - QA s29q PASA 5/5 (capturas revisadas por el Director). Pendiente s30: tabla Comisiones cortada en movil.
+
+## s31 (2026-12-03) - Historial de codigo unificado (N° de nota, empresa, imagen)
+- PRD R18. Flag vendedores-historial-unificado (false; falta release). Rama feat/s31 (sale de feat/s10i, que lleva 3 commits sin integrar a main).
+- En paralelo: s31-1 API (ea14a99), s31-2 UI (1a90ac8). Programador sonnet: claude-deep devolvio 401 (clave invalida) en Fase A; reintentar.
+- Verificacion del Director: test=0, build=0, diseno=OK, lint=1 (errores preexistentes, fuera de s31).
+- QA Fase E s31: PASA 8/8, 1.00 USD. El primer lanzamiento con -Detach (13:17) no llego a ejecutarse (sin log; causa no determinada); se relanzo en primer plano a las 16:34.
+- Hallazgos: filas repetidas = D14 (preexistente); nombre cortado en movil y cabecera a 1024 px -> BACKLOG.
