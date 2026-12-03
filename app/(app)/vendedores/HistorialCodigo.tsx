@@ -70,10 +70,18 @@ const BOTON = 'min-h-12 min-w-12 rounded-md border border-zinc-300 px-3 py-2 tex
 // ("$15.00") + ~57 ("24.56 %") + ~62 ("Cantidad") = ~267 px < 319 px, asi que
 // la tabla auto encoge sola y no hace falta table-fixed (que recortaria los
 // valores nowrap al ignorar el contenido).
+// s31-3: apellidos de hasta 14 mayusculas (UTTAMCHANDANI) se partian porque
+// Cliente caia al piso de 6rem. Desde 380 px el piso sube a 8.5rem (136 px:
+// ~120 de texto + px-2); 136 + ~174 de numericas = ~310 < ~319 utiles. Bajo
+// 380 px (~304 utiles) no cabria, asi que alli sigue el piso de 6rem.
+// Medicion real (Chrome, admin, 'todas', 390 px): con el piso de 8.5rem el
+// wrapper quedaba 9 px corto (scrollWidth - clientWidth = 9) y cortaba
+// "Cantidad de cajas". Con 'todas' el grupo gana 8 px por lado bajo sm
+// (-mx-2 sm:mx-0): +16 px utiles, sin tocar el piso ni las numericas.
 const TH_BASE = 'bg-zinc-50 py-2 font-medium text-zinc-500 dark:bg-zinc-900';
 const TH = `${TH_BASE} px-2 text-left sm:px-3`;
 const TH_NUM = `${TH_BASE} min-w-[3rem] px-1.5 text-right sm:px-3`;
-const TD_CLIENTE = 'min-w-[6rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
+const TD_CLIENTE = 'min-w-[6rem] min-[380px]:min-w-[8.5rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
 const TD_NUM = 'whitespace-nowrap px-1.5 py-2 text-right tabular-nums sm:px-3';
 
 // Solo con 'todas': bajo sm nota y empresa van como 2.ª linea de la celda Cliente
@@ -180,7 +188,7 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
           </div>
 
           {/* 3 columnas dan ~379 px por bloque y no caben las 4 columnas: 2 en md y xl. */}
-          <div data-testid="grupos-historial" className={`grid gap-6 ${todas ? '' : 'md:grid-cols-2'}`}>
+          <div data-testid="grupos-historial" className={`grid gap-6 ${todas ? '-mx-2 sm:mx-0' : 'md:grid-cols-2'}`}>
             {datos.grupos.map((grupo) => (
               <section
                 key={grupo.vendedor}

@@ -302,3 +302,4 @@
 - Verificacion del Director: test=0, build=0, diseno=OK, lint=1 (errores preexistentes, fuera de s31).
 - QA Fase E s31: PASA 8/8, 1.00 USD. El primer lanzamiento con -Detach (13:17) no llego a ejecutarse (sin log; causa no determinada); se relanzo en primer plano a las 16:34.
 - Hallazgos: filas repetidas = D14 (preexistente); nombre cortado en movil y cabecera a 1024 px -> BACKLOG.
+- s31-3: nombre de cliente a 390 px y cabecera de escritorio. Programador sonnet (deep 401 otra vez). El Director midio en Chrome, devolvio un desborde de 9 px y se corrigio. test=0 build=0.

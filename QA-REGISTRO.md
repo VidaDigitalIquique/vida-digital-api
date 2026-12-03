@@ -508,5 +508,5 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 ## 2026-12-03 16:37 - s31 - commit 6c4c197 - PASA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s31
 - [x] P-20261203-1637-1 (media) HALLAZGO: EXP-1 — Filas repetidas en las tablas del Historial -> BACKLOG D14 preexistente (lineas duplicadas en sanjh.itemdcto; verificado por el Director en la base de pruebas; no es de s31)
-- [x] P-20261203-1637-2 (baja) HALLAZGO: EXP-2 — Nombre del cliente cortado a mitad de palabra en móvil -> BACKLOG pulido del Historial de codigo
-- [x] P-20261203-1637-3 (baja) HALLAZGO: EXP-3 — Cabecera apretada a 1024x768 -> BACKLOG cabecera a 1024 px (ajena a s31)
+- [x] P-20261203-1637-2 (baja) HALLAZGO: EXP-2 — Nombre del cliente cortado a mitad de palabra en móvil -> ARREGLADO s31-3 (medido a 390 px; bajo 380 px sigue igual)
+- [x] P-20261203-1637-3 (baja) HALLAZGO: EXP-3 — Cabecera apretada a 1024x768 -> ARREGLADO s31-3 (medido a 768, 1024 y 1280 px)

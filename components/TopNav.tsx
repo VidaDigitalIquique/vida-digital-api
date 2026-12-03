@@ -66,19 +66,19 @@ export function TopNav() {
   };
 
   const navLink = (active: boolean) => cn(
-    'flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900',
+    'flex items-center gap-2 whitespace-nowrap px-2 xl:px-3 py-2 rounded-md text-sm xl:text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900',
     active ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'text-zinc-600 dark:text-zinc-400'
   );
 
   const dropdownTrigger = (active: boolean) => cn(
-    'flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900 focus:outline-none',
+    'flex items-center gap-2 whitespace-nowrap px-2 xl:px-3 py-2 rounded-md text-sm xl:text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900 focus:outline-none',
     active ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'text-zinc-600 dark:text-zinc-400'
   );
 
   return (
     <header className="hidden md:flex sticky top-0 z-50 w-full h-16 border-b border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-xl transition-all">
       <div className="container flex h-16 max-w-7xl items-center justify-between mx-auto px-4">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-4 xl:gap-8">
           <Link href={logoHref} className="font-bold text-xl tracking-tight text-blue-600 dark:text-blue-400">
             VidaDigital
           </Link>
@@ -94,7 +94,7 @@ export function TopNav() {
                     pathname.startsWith('/ventas')
                   )}
                 >
-                  Ventas <ChevronDown className="w-4 h-4" />
+                  Ventas <ChevronDown className="hidden lg:block w-4 h-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48" onMouseLeave={() => setVentasOpen(false)}>
                   <DropdownMenuItem>
@@ -127,7 +127,7 @@ export function TopNav() {
                     (pathname.startsWith('/deseados') && modoChina)
                   )}
                 >
-                  Catálogo <ChevronDown className="w-4 h-4" />
+                  Catálogo <ChevronDown className="hidden lg:block w-4 h-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48" onMouseLeave={() => setCatalogoOpen(false)}>
                   <DropdownMenuItem>
@@ -156,7 +156,7 @@ export function TopNav() {
                   onMouseEnter={() => openOnly('bodega')}
                   className={dropdownTrigger(pathname.startsWith('/bodega'))}
                 >
-                  Bodega <ChevronDown className="w-4 h-4" />
+                  Bodega <ChevronDown className="hidden lg:block w-4 h-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-52" onMouseLeave={() => setBodegaOpen(false)}>
                   <DropdownMenuItem>
@@ -195,7 +195,7 @@ export function TopNav() {
                     pathname.startsWith('/admin') && !pathname.startsWith('/admin/categorias')
                   )}
                 >
-                  Administración <ChevronDown className="w-4 h-4" />
+                  Administración <ChevronDown className="hidden lg:block w-4 h-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48" onMouseLeave={() => setAdminOpen(false)}>
                   <DropdownMenuItem>
@@ -230,16 +230,16 @@ export function TopNav() {
             {/* VENDEDORES — admin y vendedor, con el flag encendido */}
             {(isAdmin || rol === 'vendedor') && flags['vendedores-modulo'] && (
               <Link href="/vendedores" className={navLink(pathname.startsWith('/vendedores'))}>
-                <Users className="w-4 h-4" />
+                <Users className="hidden lg:block w-4 h-4" />
                 VENDEDORES
               </Link>
             )}
 
           </nav>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-4">
           {primerNombre && (
-            <span className="text-sm text-blue-400 dark:text-blue-400 hidden lg:block">
+            <span className="text-sm text-blue-400 dark:text-blue-400 hidden xl:block whitespace-nowrap">
               {saludo ? `${saludo}, ` : ''}<span className="font-semibold text-zinc-700 dark:text-zinc-300">{primerNombre}</span>
             </span>
           )}
