@@ -110,6 +110,23 @@ export async function lineasDeProducto(
   return { lineas: aLineas(filas, patrones), patronesExcluidos: patrones.length };
 }
 
+// ponytail: proteccion de lectura hasta la limpieza D14 del sync: itemdcto trae la misma linea dos veces
+// (kdocitem '  1' y '1', knumdocu distinto). Una fila por (nota, kdocitem sin espacios), gana la sin espacios.
+// Filas sin kdocitem no se deduplican.
+function sinLineasRepetidas<T extends { nota: unknown; kdocitem?: string | null }>(filas: T[]): T[] {
+  const vistas = new Map<string, T>();
+  const salida: T[] = [];
+  for (const f of filas) {
+    const item = f.kdocitem?.trim();
+    if (!item) { salida.push(f); continue; }
+    const k = `${String(f.nota)}|${item}`;
+    const previa = vistas.get(k);
+    if (!previa) { vistas.set(k, f); salida.push(f); continue; }
+    if (previa.kdocitem !== item && f.kdocitem === item) salida[salida.indexOf(previa)] = f, vistas.set(k, f);
+  }
+  return salida;
+}
+
 /**
  * Igual que lineasDeProducto pero el codigo se compara sin distinguir mayusculas ni
  * espacios (como buscarCodigosExactos): el historial unificado no pierde una empresa
@@ -130,6 +147,7 @@ export async function lineasDeCodigoPlegado(
                m.cliente,
                m.vendedor,
                m.knumfoli AS nota,
+               i.kdocitem,
                to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha
         FROM sanjh.itemdcto i
         INNER JOIN sanjh.movidcto m ON i.knumfoli = m.knumfoli
@@ -146,6 +164,7 @@ export async function lineasDeCodigoPlegado(
                m.cliente,
                m.vendedor,
                m.knumfoli AS nota,
+               i.kdocitem,
                to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha
         FROM vida.itemdcto i
         INNER JOIN vida.movidcto m ON i.knumfoli = m.knumfoli
@@ -155,7 +174,7 @@ export async function lineasDeCodigoPlegado(
           AND upper(btrim(i.codunico)) = upper(btrim(${codigo}))
       `;
 
-  return { lineas: aLineas(filas, patrones), patronesExcluidos: patrones.length };
+  return { lineas: aLineas(sinLineasRepetidas(filas as (LineaRow & { kdocitem?: string | null })[]), patrones), patronesExcluidos: patrones.length };
 }
 
 /** Mismo JSON y la misma firma que antes del slice s28: el costo NO se expone. */

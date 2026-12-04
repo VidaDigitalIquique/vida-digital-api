@@ -113,3 +113,11 @@
 - Verificacion: 2 tests nuevos en `__tests__/vendedores-comisiones-panel.test.tsx` (exito avisa, fallo no avisa); el de exito fallaba antes del fix.
 - Zona fragil: el test mockea `sonner`; si el panel cambia de mecanismo de aviso, actualizar el mock.
 - Commit: ver git log
+
+## [2026-12-04] — Historial de codigo unificado: filas repetidas (s31-bug3)
+- Tipo: A (datos duplicados en la replica, lectura)
+- Causa raiz: `itemdcto` guarda la misma linea de venta dos veces (mismo knumfoli y kdocitem salvo espacios a la izquierda, '  1' y '1', con knumdocu escrito distinto: '002049' / '000000002049'). `lineasDeCodigoPlegado` devolvia todas las filas. Caso SANJH 001833 / codigo 0090: 2 lineas reales, 4 filas.
+- Fix aplicado: `lineasDeCodigoPlegado` pide `i.kdocitem` y deja una fila por (nota, kdocitem sin espacios), prefiriendo la variante sin espacios. Sin kdocitem no se deduplica; cada empresa se consulta aparte; el JSON no cambia. `lineasDeProducto` (kardex) no cambia.
+- Verificacion: 4 tests nuevos en `__tests__/vendedores-historial-unificado-api.test.ts` (caso 001833 4 -> 2 con min/max/medio, lineas reales iguales se conservan, sin kdocitem, SELECT); 2 fallaban antes del fix.
+- Zona fragil: es proteccion de lectura; retirar `sinLineasRepetidas` cuando la limpieza D14 del sync elimine los duplicados en origen.
+- Commit: ver git log
