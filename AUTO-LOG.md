@@ -309,3 +309,8 @@
 - Senal 3: auditoria (senal3-s31) sin bloqueantes; regresion R1-R18 (sin R11) y barrido (incompleto); 2 hallazgos altos preexistentes corregidos (BUGS.md 2026-12-04) y re-probados (rel-bugs PASA 3/3).
 - Programador: sonnet (claude-deep 401). Verificacion final con flag encendido: tsc=0 test=0 build=0 diseno=OK lint=1 (preexistente).
 - Produccion (commit 1b344ad, 2026-12-04, repeticion 0150): anon, admin, admin-ia, bodeguero, bodeguero-ia PASA 27/27. Vendedor FALLA 1/27 = falso positivo C2 (/vendedores; no ve "Ganancia por periodo"). La primera pasada bodeguero-ia fue INVALIDA (agente sin navegador).
+
+## 2026-12-04 - Fix s31-bug3: filas repetidas en el historial de codigo (9b4e687)
+- Publicado a pedido de Pablo. QA en pruebas PASA 2/2; tsc/test/build ok, lint con errores previos.
+- Humo prod (repetido): anon/admin/bodeguero PASA; vendedor solo QA-VEN25 (falso positivo C2). El timeout QA-VEN05 de la primera corrida no se repitio.
+- Senal 3 parcial: sin ponytail-audit nuevo, sin regresion ni barrido completos. D14 en origen sigue pendiente.

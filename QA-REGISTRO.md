@@ -549,3 +549,7 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 ## 2026-12-04 11:11 - s31-bug3 - commit 9a29a0d - PASA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s31-bug3
 - Sin pendientes nuevos.
+
+## 2026-12-04 11:32 - prod-9b4e687-1124-vendedor - commit 9b4e687 - PRODUCCION FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\prod-9b4e687-1124-vendedor
+- [x] P-20261204-1132-1 (critica) FALLA: /admin/kardex-exclusiones (oculta): no cargo: page.goto: Timeout 45000ms exceeded. -> DESCARTADO falso positivo: no se reprodujo; humo repetido con -Forzar (1133) sobre el mismo commit, QA-VEN05 PASA
