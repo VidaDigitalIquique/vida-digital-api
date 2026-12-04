@@ -521,13 +521,13 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 
 ## 2026-12-03 17:40 - rel-c - commit a20df99 - BLOQUEADO
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-c
-- [ ] P-20261203-1740-1 (baja) CONSOLA: Failed to load resource: the server responded with a status of 403 (Forbidden) (/api/vendedores/notas/SANJH/003770)
+- [x] P-20261203-1740-1 (baja) CONSOLA: Failed to load resource: the server responded with a status of 403 (Forbidden) (/api/vendedores/notas/SANJH/003770) -> DESCARTADO (403 esperado: QA-R13 pide justamente ese rechazo)
 
 ## 2026-12-03 17:44 - rel-d - commit a20df99 - FALLA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-d
-- [ ] P-20261203-1744-1 (media) HALLAZGO: EXP-1 — Dos filas idénticas en el Historial de XS-2
-- [ ] P-20261203-1744-2 (baja) HALLAZGO: EXP-2 — Etiqueta de empresa en el encabezado y en la opción del buscador
-- [ ] P-20261203-1744-3 (baja) HALLAZGO: EXP-3 — Cantidad de cajas en 0 en la sugerencia del buscador
+- [x] P-20261203-1744-1 (media) HALLAZGO: EXP-1 — Dos filas idénticas en el Historial de XS-2 -> BACKLOG D14 (verificado: vida nota 000192 XS-2 guardada dos veces)
+- [x] P-20261203-1744-2 (baja) HALLAZGO: EXP-2 — Etiqueta de empresa en el encabezado y en la opción del buscador -> DESCARTADO (codigo vendido solo en Vida Digital: R18 muestra solo esa empresa)
+- [x] P-20261203-1744-3 (baja) HALLAZGO: EXP-3 — Cantidad de cajas en 0 en la sugerencia del buscador -> BACKLOG preexistente (cajas 0 en un dato de la replica)
 
 ## 2026-12-03 18:02 - rel-barrido - commit a20df99 - INVALIDO
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-barrido
@@ -535,9 +535,13 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 
 ## 2026-12-03 18:02 - rel-barrido-c2 - commit a20df99 - FALLA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-barrido-c2
-- [ ] P-20261203-1802-1 (alta) ROTO: /seguimientos - "Registrar interacción": (acepta vacío)
-- [ ] P-20261203-1802-2 (alta) ROTO: /vendedores - "Guardar": (sin respuesta visible)
-- [ ] P-20261203-1802-3 (media) FALTA: FALTA-1 — Confirmación al guardar % de comisión
-- [ ] P-20261203-1802-4 (media) CONSOLA: Warning: Each child in a list should have a unique "key" prop. See https://reactjs.org/link/warning-keys for more information.
-- [ ] P-20261203-1802-5 (media) CONSOLA: Warning: Extra attributes from the server: style
-- [ ] P-20261203-1802-6 (media) CONSOLA: Warning: Prop `` did not match. Server: Client: style "position: relative; z-index: 1;
+- [x] P-20261203-1802-1 (alta) ROTO: /seguimientos - "Registrar interacción": (acepta vacío) -> ARREGLADO (QA rel-bugs QA-BUG1 y BUG1B PASA; ver BUGS.md 2026-12-04)
+- [x] P-20261203-1802-2 (alta) ROTO: /vendedores - "Guardar": (sin respuesta visible) -> ARREGLADO (QA rel-bugs QA-BUG2 PASA)
+- [x] P-20261203-1802-3 (media) FALTA: FALTA-1 — Confirmación al guardar % de comisión -> ARREGLADO (QA rel-bugs QA-BUG2 PASA)
+- [x] P-20261203-1802-4 (media) CONSOLA: Warning: Each child in a list should have a unique "key" prop. See https://reactjs.org/link/warning-keys for more information. -> BACKLOG preexistente (aviso de key en Deudas)
+- [x] P-20261203-1802-5 (media) CONSOLA: Warning: Extra attributes from the server: style -> BACKLOG preexistente (aviso de hidratacion en Garantias)
+- [x] P-20261203-1802-6 (media) CONSOLA: Warning: Prop `` did not match. Server: Client: style "position: relative; z-index: 1; -> BACKLOG preexistente (aviso de hidratacion)
+
+## 2026-12-04 01:26 - rel-bugs - commit 1ff8fc4 - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-bugs
+- Sin pendientes nuevos.
