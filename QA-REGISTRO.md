@@ -510,3 +510,34 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 - [x] P-20261203-1637-1 (media) HALLAZGO: EXP-1 — Filas repetidas en las tablas del Historial -> BACKLOG D14 preexistente (lineas duplicadas en sanjh.itemdcto; verificado por el Director en la base de pruebas; no es de s31)
 - [x] P-20261203-1637-2 (baja) HALLAZGO: EXP-2 — Nombre del cliente cortado a mitad de palabra en móvil -> ARREGLADO s31-3 (medido a 390 px; bajo 380 px sigue igual)
 - [x] P-20261203-1637-3 (baja) HALLAZGO: EXP-3 — Cabecera apretada a 1024x768 -> ARREGLADO s31-3 (medido a 768, 1024 y 1280 px)
+
+## 2026-12-03 17:32 - rel-a - commit a20df99 - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-a
+- Sin pendientes nuevos.
+
+## 2026-12-03 17:38 - rel-b - commit a20df99 - BLOQUEADO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-b
+- Sin pendientes nuevos.
+
+## 2026-12-03 17:40 - rel-c - commit a20df99 - BLOQUEADO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-c
+- [ ] P-20261203-1740-1 (baja) CONSOLA: Failed to load resource: the server responded with a status of 403 (Forbidden) (/api/vendedores/notas/SANJH/003770)
+
+## 2026-12-03 17:44 - rel-d - commit a20df99 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-d
+- [ ] P-20261203-1744-1 (media) HALLAZGO: EXP-1 — Dos filas idénticas en el Historial de XS-2
+- [ ] P-20261203-1744-2 (baja) HALLAZGO: EXP-2 — Etiqueta de empresa en el encabezado y en la opción del buscador
+- [ ] P-20261203-1744-3 (baja) HALLAZGO: EXP-3 — Cantidad de cajas en 0 en la sugerencia del buscador
+
+## 2026-12-03 18:02 - rel-barrido - commit a20df99 - INVALIDO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-barrido
+- Sin pendientes nuevos.
+
+## 2026-12-03 18:02 - rel-barrido-c2 - commit a20df99 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\rel-barrido-c2
+- [ ] P-20261203-1802-1 (alta) ROTO: /seguimientos - "Registrar interacción": (acepta vacío)
+- [ ] P-20261203-1802-2 (alta) ROTO: /vendedores - "Guardar": (sin respuesta visible)
+- [ ] P-20261203-1802-3 (media) FALTA: FALTA-1 — Confirmación al guardar % de comisión
+- [ ] P-20261203-1802-4 (media) CONSOLA: Warning: Each child in a list should have a unique "key" prop. See https://reactjs.org/link/warning-keys for more information.
+- [ ] P-20261203-1802-5 (media) CONSOLA: Warning: Extra attributes from the server: style
+- [ ] P-20261203-1802-6 (media) CONSOLA: Warning: Prop `` did not match. Server: Client: style "position: relative; z-index: 1;
