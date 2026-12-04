@@ -308,3 +308,4 @@
 - Autorizado por Pablo (commit, push, deploy). Flag vendedores-historial-unificado = true. Incluye s10i-1..3 con su flag vendedores-buscador-todos = false.
 - Senal 3: auditoria (senal3-s31) sin bloqueantes; regresion R1-R18 (sin R11) y barrido (incompleto); 2 hallazgos altos preexistentes corregidos (BUGS.md 2026-12-04) y re-probados (rel-bugs PASA 3/3).
 - Programador: sonnet (claude-deep 401). Verificacion final con flag encendido: tsc=0 test=0 build=0 diseno=OK lint=1 (preexistente).
+- Produccion (commit 1b344ad, 2026-12-04, repeticion 0150): anon, admin, admin-ia, bodeguero, bodeguero-ia PASA 27/27. Vendedor FALLA 1/27 = falso positivo C2 (/vendedores; no ve "Ganancia por periodo"). La primera pasada bodeguero-ia fue INVALIDA (agente sin navegador).

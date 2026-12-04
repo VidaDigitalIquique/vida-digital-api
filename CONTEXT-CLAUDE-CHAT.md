@@ -1,5 +1,11 @@
 # CONTEXT-CLAUDE-CHAT.md — vida-digital-api (App Vida Digital)
 
+## Estado 2026-12-04 (leer primero; lo de abajo es historico del 2026-11-24)
+- Produccion = main `1b344ad`: Historial de codigo unificado (Vida Digital + SANJH, N de nota, empresa, imagen; flag vendedores-historial-unificado=true), cabecera de escritorio, interaccion vacia en Seguimientos y aviso al guardar comision.
+- vendedores-buscador-todos (s10i) va integrado y APAGADO.
+- Pendiente: D14 (lineas duplicadas, sync del PC de Pravin), C2 (humo por rol), clave DeepSeek invalida (401), pendientes de BACKLOG-DEBUGGING.md.
+- Programador: sonnet; sin cupo de Sonnet, usar codex.ps1.
+
 Actualizado: 2026-11-24 ~19:00 (America/Santiago). Para continuar desde otra cuenta/chat de Claude.
 Método: pBravoT (Director = Claude chat, Programador = Claude Code/DeepSeek/Codex en PowerShell). Idioma: español.
 Preferencias de Pablo: evidencia verificable, leer los archivos reales antes de opinar, nunca asumir, sin widget ask_user_input, NUNCA leer/imprimir/commitear `.env`.
