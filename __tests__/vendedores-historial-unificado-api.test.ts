@@ -153,6 +153,61 @@ describe('GET /api/vendedores/historial?empresaSlug=todas', () => {
     expect(body.precios.total_ventas).toBe(3);
   });
 
+  it('s31-bug3: la misma linea guardada dos veces (kdocitem con espacios, knumdocu distinto) cuenta una vez', async () => {
+    // SANJH 001833 / 0090: 2 lineas reales, 4 filas en itemdcto
+    const L1 = { ...FILA, nota: '001833', precio: 10, cajas: 1 };
+    const L2 = { ...FILA, nota: '001833', precio: 30, cajas: 3 };
+    datos({
+      sanjh: [
+        { ...L1, kdocitem: '  1', knumdocu: '002049' },
+        { ...L1, kdocitem: '1', knumdocu: '000000002049' },
+        { ...L2, kdocitem: '  2', knumdocu: '002049' },
+        { ...L2, kdocitem: '2', knumdocu: '000000002049' },
+      ],
+    });
+
+    const body = await (await GET(req(url('0090')))).json();
+    expect(body.grupos[0].filas).toHaveLength(2);
+    expect(body.precios.total_ventas).toBe(2);
+    expect(body.precios.precio_minimo).toBe(10);
+    expect(body.precios.precio_maximo).toBe(30);
+    expect(body.precios.precio_medio_status).toBe('solo_dos');
+    expect('kdocitem' in body.grupos[0].filas[0]).toBe(false);
+  });
+
+  it('s31-bug3: dos lineas reales de la misma nota (kdocitem distinto) se conservan aunque sean iguales', async () => {
+    datos({
+      vida: [
+        { ...FILA, nota: '5', kdocitem: '1' },
+        { ...FILA, nota: '5', kdocitem: '2' },
+      ],
+    });
+    const body = await (await GET(req(url('A-610', 'vida')))).json();
+    expect(body.grupos[0].filas).toHaveLength(2);
+  });
+
+  it('s31-bug3: filas sin kdocitem (null/vacio/ausente) no se deduplican; la misma nota en dos empresas son dos filas', async () => {
+    datos({
+      vida: [
+        { ...FILA, nota: '7', kdocitem: null },
+        { ...FILA, nota: '7', kdocitem: '' },
+        { ...FILA, nota: '7' },
+        { ...FILA, nota: '8', kdocitem: '1' },
+      ],
+      sanjh: [{ ...FILA, nota: '8', kdocitem: '1' }],
+    });
+    const body = await (await GET(req(url('A-610')))).json();
+    expect(body.grupos[0].filas).toHaveLength(5);
+  });
+
+  it('s31-bug3: ambas SELECT piden i.kdocitem', async () => {
+    datos({ vida: [FILA], sanjh: [FILA] });
+    await GET(req(url('A-610')));
+    const lineas = textos().filter(t => t.includes('itemdcto'));
+    expect(lineas).toHaveLength(2);
+    for (const t of lineas) expect(t).toContain('i.kdocitem');
+  });
+
   it('exclusiones por empresa: el patron de vida no afecta a sanjh; clientes_excluidos suma ambas', async () => {
     datos({
       patVida: ['ACME'],
