@@ -105,3 +105,11 @@
 - Verificacion: `interaccion-vacia.test.ts` (API, 4 casos vacios x POST/PATCH + 3 validos) y `SeguimientoDetalleClient.test.tsx` (UI, 3 casos de bloqueo + 1 valido), fallaban antes del fix; jest 154/154, vitest 81/81, tsc y build OK.
 - Zona fragil: el mensaje y la regla estan duplicados en 3 sitios (UI `MSG_VACIA`, POST, PATCH); si cambia la regla, cambiar los tres. Eliminar contenido de una interaccion existente ahora solo es posible borrandola.
 - Commit: ver git log
+
+## [2026-12-04] — /vendedores, Comisiones: "Guardar" no da ninguna senal de exito
+- Tipo: A (feedback faltante, UI)
+- Causa raiz: `guardar()` en `app/(app)/vendedores/ComisionesPanel.tsx` solo manejaba el error del PUT (`setAvisoPct`); en exito no avisaba, y si el % no cambiaba la pantalla quedaba identica.
+- Fix aplicado: `toast.success('Comisión guardada')` (sonner, el mismo de caja-mayor; `<Toaster>` ya esta montado en `app/layout.tsx`) tras el PUT OK. El aviso de error no cambia.
+- Verificacion: 2 tests nuevos en `__tests__/vendedores-comisiones-panel.test.tsx` (exito avisa, fallo no avisa); el de exito fallaba antes del fix.
+- Zona fragil: el test mockea `sonner`; si el panel cambia de mecanismo de aviso, actualizar el mock.
+- Commit: ver git log
