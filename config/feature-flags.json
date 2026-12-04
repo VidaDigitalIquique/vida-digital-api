@@ -14,5 +14,5 @@
   "vendedores-historial-codigo": true,
   "sync-fotos-reconciliacion": true,
   "vendedores-comisiones-margen": true,
-  "vendedores-historial-unificado": false
+  "vendedores-historial-unificado": true
 }

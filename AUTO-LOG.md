@@ -303,3 +303,8 @@
 - QA Fase E s31: PASA 8/8, 1.00 USD. El primer lanzamiento con -Detach (13:17) no llego a ejecutarse (sin log; causa no determinada); se relanzo en primer plano a las 16:34.
 - Hallazgos: filas repetidas = D14 (preexistente); nombre cortado en movil y cabecera a 1024 px -> BACKLOG.
 - s31-3: nombre de cliente a 390 px y cabecera de escritorio. Programador sonnet (deep 401 otra vez). El Director midio en Chrome, devolvio un desborde de 9 px y se corrigio. test=0 build=0.
+
+## Release s31 (2026-12-04)
+- Autorizado por Pablo (commit, push, deploy). Flag vendedores-historial-unificado = true. Incluye s10i-1..3 con su flag vendedores-buscador-todos = false.
+- Senal 3: auditoria (senal3-s31) sin bloqueantes; regresion R1-R18 (sin R11) y barrido (incompleto); 2 hallazgos altos preexistentes corregidos (BUGS.md 2026-12-04) y re-probados (rel-bugs PASA 3/3).
+- Programador: sonnet (claude-deep 401). Verificacion final con flag encendido: tsc=0 test=0 build=0 diseno=OK lint=1 (preexistente).
