@@ -255,6 +255,18 @@ virtualización no es necesaria para un mes; sí para rangos largos (Fase A deci
 
 ---
 
+### R18 — Historial de código unificado con N° de nota, empresa e imagen (riesgo: medio)
+- Decisión de producto (Pablo, 2026-12-03): el Historial junta las ventas de Vida Digital y SANJH. Reemplaza la separación por empresa de R17.
+- Rol: admin (y vendedor, sin costo ni porcentaje)
+- Dado: un código vendido en una o en las dos empresas, flag nuevo encendido
+- Cuando: busca el código en /vendedores y abre su Historial
+- Entonces: el buscador ofrece UNA sola opción de Historial por código; hay una tabla por vendedor con las ventas de ambas
+  empresas; cada fila muestra "Nota de venta" (número) y "Empresa" (Vida Digital o SANJH); Mínimo/Medio/Máximo se calculan
+  sobre las ventas que se muestran, y las exclusiones de clientes de cada empresa se aplican solo a sus propias ventas; se ve
+  la imagen del producto junto a los resultados (o "Sin imagen" si no hay). Flag apagado: comportamiento de R17 sin cambios.
+
+---
+
 ## Riesgos técnicos (insumo para Fase B)
 - **Multiplicación de filas al unir `productos`:** tiene una fila por ingreso y código; unir por `codigo` duplica líneas
   (verificado: una nota de 6 líneas devolvió líneas repetidas al unir). La imagen se obtiene con subconsulta/`DISTINCT ON`

@@ -36,6 +36,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const seguimiento_id = parseInt(params.id, 10);
     const int_id = parseInt(params.intId, 10);
     const { resultado, proximo_contacto } = await request.json();
+    if (!String(resultado ?? '').trim() && !proximo_contacto) return NextResponse.json({ error: 'Ingresa una observación o una fecha de próximo contacto' }, { status: 400 });
     const [row] = await sql`
       UPDATE public.seguimiento_interacciones
       SET resultado = ${resultado ?? null}, proximo_contacto = ${proximo_contacto ?? null}

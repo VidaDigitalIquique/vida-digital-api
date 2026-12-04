@@ -6,6 +6,7 @@ import { resumenPrecios } from '@/lib/precios-ventas';
 import { puedeVerGananciaVendedores, puedeVerVendedores } from '@/lib/roles';
 import { lineasDeProducto, schemaDeEmpresa } from '@/lib/ventas-producto';
 import { porcentajeSobreCosto } from '@/lib/vendedores-detalle';
+import { historialUnificado } from '@/lib/historial-unificado';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,14 +36,17 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const codigo = searchParams.get('codigo');
+  const todas = searchParams.get('empresaSlug') === 'todas' && Boolean(flags['vendedores-historial-unificado']);
   const schema = schemaDeEmpresa(searchParams.get('empresaSlug'));
-  if (!codigo?.trim() || !schema) {
+  if (!codigo?.trim() || (!schema && !todas)) {
     return NextResponse.json({ error: 'Faltan parametros (codigo, empresaSlug)' }, { status: 400 });
   }
 
   const verCosto = puedeVerGananciaVendedores(rol);
 
   try {
+    if (todas) return NextResponse.json(await historialUnificado(codigo, verCosto));
+    if (!schema) throw new Error('empresa invalida');
     const { lineas, patronesExcluidos } = await lineasDeProducto(schema, codigo);
 
     const porVendedor = new Map<string, FilaHistorial[]>();

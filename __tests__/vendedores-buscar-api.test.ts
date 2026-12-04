@@ -26,6 +26,7 @@ jest.mock('next/server', () => ({
 jest.mock('@/config/feature-flags.json', () => ({
   'vendedores-buscador': true,
   'vendedores-buscador-codigo': false,
+  'vendedores-buscador-todos': false,
 }));
 
 const flags = jest.requireMock('@/config/feature-flags.json') as Record<string, boolean>;
@@ -58,12 +59,14 @@ beforeEach(() => {
   queryMock.mockImplementation(() => Promise.resolve([]));
   flags['vendedores-buscador'] = true;
   flags['vendedores-buscador-codigo'] = false;
+  flags['vendedores-buscador-todos'] = false;
   (getServerSession as jest.Mock).mockResolvedValue({ user: { rol: 'admin' } });
 });
 
 afterEach(() => {
   flags['vendedores-buscador'] = true;
   flags['vendedores-buscador-codigo'] = false;
+  flags['vendedores-buscador-todos'] = false;
 });
 
 describe('guardas (401 -> 403 -> 404)', () => {
@@ -172,6 +175,40 @@ describe('busqueda por codigo (s26)', () => {
     flags['vendedores-buscador-codigo'] = true;
     expect((await GET(req('q=A-610'))).status).toBe(404);
     expect(queryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('busqueda de todos los movimientos (s10i-1)', () => {
+  it('flag apagado: SQL y params actuales, JSON sin tipo', async () => {
+    queryMock.mockResolvedValue([FILA]);
+    const res = await GET(req('q=25'));
+    expect(res.status).toBe(200);
+
+    const [text, params] = queryMock.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual([expect.any(String), '25', '25', 8]);
+    expect(String(text)).toContain("m.tipomovi='V'");
+    expect(String(text)).not.toContain('AS tipo');
+    const body = await res.json();
+    expect(body.notas[0]).not.toHaveProperty('tipo');
+  });
+
+  it('flag encendido: sin filtros de venta, con tipo y mismos params', async () => {
+    flags['vendedores-buscador-todos'] = true;
+    queryMock.mockResolvedValue([{ ...FILA, tipo: '301' }]);
+    const res = await GET(req('q=25'));
+    expect(res.status).toBe(200);
+
+    const [text, params] = queryMock.mock.calls[0] as [string, unknown[]];
+    expect(params).toEqual([expect.any(String), '25', '25', 8]);
+    expect(String(text)).not.toContain("m.tipomovi='V'");
+    expect(String(text)).not.toContain('m.id_tdocu IN');
+    expect(String(text)).not.toContain("NOT IN ('PABLO BRAVO','EMPRESA')");
+    expect(String(text)).toContain('m.id_tdocu::text AS tipo');
+    expect(String(text)).toContain('vida.movidcto');
+    expect(String(text)).toContain('sanjh.movidcto');
+    expect(String(text)).toContain('LIMIT $4');
+    const body = await res.json();
+    expect(body.notas[0].tipo).toBe('301');
   });
 });
 

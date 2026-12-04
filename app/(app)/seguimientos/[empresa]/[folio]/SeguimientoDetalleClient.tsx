@@ -17,6 +17,7 @@ function extractCodigo(item: any): string {
 const card = 'bg-white dark:bg-zinc-900 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-3';
 const inp = 'w-full px-3 py-2 text-sm border border-zinc-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500';
 const lbl = 'block text-xs font-medium text-zinc-500 mb-1';
+const MSG_VACIA = 'Ingresa una observación o una fecha de próximo contacto';
 
 export function SeguimientoDetalleClient({ empresa, folio }: { empresa: string; folio: string }) {
   const router = useRouter();
@@ -61,6 +62,7 @@ export function SeguimientoDetalleClient({ empresa, folio }: { empresa: string; 
 
   const handleNuevaInt = async () => {
     if (!segId) return;
+    if (!nInt.resultado.trim() && !nInt.proximo_contacto) { toast.error(MSG_VACIA); return; }
     setSavingInt(true);
     const r = await fetch(`/api/seguimientos/${segId}/interacciones`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -105,6 +107,7 @@ export function SeguimientoDetalleClient({ empresa, folio }: { empresa: string; 
 
   const handleSaveEdit = async (intId: number) => {
     if (!segId) return;
+    if (!editResultado.trim() && !editProximo) { toast.error(MSG_VACIA); return; }
     const r = await fetch(`/api/seguimientos/${segId}/interacciones/${intId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

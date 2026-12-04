@@ -32,11 +32,14 @@ function ok(body: unknown) {
   return Promise.resolve({ ok: true, status: 200, json: async () => body });
 }
 
-function montar(detalle: DetalleNota = DETALLE) {
+function montar(
+  detalle: DetalleNota = DETALLE,
+  props: { nota?: string; tipo?: string | null } = {}
+) {
   const fn = jest.fn(() => ok(detalle));
   global.fetch = fn as unknown as typeof fetch;
   const onClose = jest.fn();
-  render(<NotaDetalleModal empresa="vida" nota="002499" onClose={onClose} />);
+  render(<NotaDetalleModal empresa="vida" nota={props.nota ?? '002499'} tipo={props.tipo} onClose={onClose} />);
   return { fn, onClose };
 }
 
@@ -252,6 +255,78 @@ describe('layout del modal', () => {
     montar();
     expect(await screen.findByText('Total ganancia: $940.75 (52.53 %)')).toBeInTheDocument();
     expect(screen.getByText(/\(diferencia USD \$181\.50\)/)).toBeInTheDocument();
+  });
+});
+
+describe('s10i-3 R7 — tipo de documento', () => {
+  const TRASPASO: DetalleNota = {
+    ...DETALLE,
+    nota: '000703',
+    tipo: '301',
+    total_usd: 800,
+    diferencia_usd: null,
+    lineas: [
+      { codigo: 'A', costo: 1, precio: 2, cajas: 1, unidades: 1, total_linea: 550, imagen_url: null },
+      { codigo: 'B', costo: 1, precio: 2, cajas: 1, unidades: 1, total_linea: 250, imagen_url: null },
+    ],
+  };
+
+  it('traspaso: titulo con tipo, ?tipo= en la URL y fila Tipo de documento', async () => {
+    const { fn } = montar(TRASPASO, { nota: '000703', tipo: '301' });
+
+    expect(await screen.findByText('Nota 000703 · Traspaso')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Nota 000703 · Traspaso' })).toBeInTheDocument();
+    expect(fn).toHaveBeenCalledWith('/api/vendedores/notas/vida/000703?tipo=301');
+    await screen.findByText('Vida Digital');
+    expect(screen.getByText('Tipo de documento')).toBeInTheDocument();
+    expect(screen.getAllByText('Traspaso').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('traspaso: Total lineas (USD), sin Total real, sin aviso ambar ni Total ganancia', async () => {
+    montar(TRASPASO, { nota: '000703', tipo: '301' });
+    await screen.findByText('Vida Digital');
+
+    expect(screen.getByText('Total líneas (USD)')).toBeInTheDocument();
+    expect(screen.getByText('$800.00')).toBeInTheDocument();
+    expect(screen.queryByText('Total real')).toBeNull();
+    expect(screen.queryByText(/diferencia USD/)).toBeNull();
+    expect(screen.queryByText(/Total ganancia/)).toBeNull();
+  });
+
+  it('venta con tipo (203): conserva Total real, aviso y Total ganancia', async () => {
+    const { fn } = montar(
+      { ...DETALLE, nota: '002510', tipo: '203' },
+      { nota: '002510', tipo: '203' }
+    );
+    await screen.findByText('Nota 002510 · Venta');
+
+    expect(fn).toHaveBeenCalledWith('/api/vendedores/notas/vida/002510?tipo=203');
+    await screen.findByText('Vida Digital');
+    expect(screen.getByText('Tipo de documento')).toBeInTheDocument();
+    expect(screen.getAllByText('Venta').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Total real')).toBeInTheDocument();
+    expect(screen.getByText(/\(diferencia USD \$181\.50\)/)).toBeInTheDocument();
+    expect(screen.getByText('Total ganancia: $940.75 (52.53 %)')).toBeInTheDocument();
+  });
+
+  it('otro movimiento: etiqueta Movimiento y sin pie de ganancia', async () => {
+    montar(
+      { ...TRASPASO, nota: '000703', tipo: '900' },
+      { nota: '000703', tipo: '900' }
+    );
+    await screen.findByText('Nota 000703 · Movimiento');
+    await screen.findByText('Vida Digital');
+    expect(screen.getAllByText('Movimiento').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/Total ganancia/)).toBeNull();
+  });
+
+  it('sin tipo (flag OFF): todo identico a hoy, sin fila Tipo de documento', async () => {
+    const { fn } = montar();
+    await screen.findByText('Detalle de nota 002499');
+
+    expect(fn).toHaveBeenCalledWith('/api/vendedores/notas/vida/002499');
+    expect(screen.queryByText('Tipo de documento')).toBeNull();
+    expect(screen.queryByText(/Traspaso|Movimiento/)).toBeNull();
   });
 });
 

@@ -16,6 +16,7 @@ export interface DetalleNota {
   empresa: 'vida' | 'sanjh';
   empresa_nombre: string;
   nota: string;
+  tipo?: string | null; // id_tdocu; ausente con el flag OFF (compatibilidad)
   fecha_venta: string;
   cliente: string;
   cliente_factura: string;
@@ -62,4 +63,17 @@ export function porcentajeGananciaNota(lineas: LineaDetalle[]): number | null {
 export function diferenciaNota(totalUsd: number, suma: number): number | null {
   const diferencia = suma - totalUsd;
   return Math.abs(diferencia) > 0.01 ? diferencia : null;
+}
+
+// id_tdocu de WinFac que son ventas; 301 es traspaso, el resto "Movimiento".
+export const TIPOS_VENTA = ['203', '551', '554'] as const;
+
+// Sin tipo (flag OFF / respuesta vieja) se trata como venta: el comportamiento de hoy.
+export function esVenta(tipo?: string | null): boolean {
+  return tipo == null || (TIPOS_VENTA as readonly string[]).includes(tipo);
+}
+
+export function etiquetaTipo(tipo?: string | null): 'Venta' | 'Traspaso' | 'Movimiento' {
+  if (esVenta(tipo)) return 'Venta';
+  return tipo === '301' ? 'Traspaso' : 'Movimiento';
 }

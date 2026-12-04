@@ -7,6 +7,9 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { redondearCentavos, type InformeComisiones } from '@/lib/comisiones-utils';
 import { ComisionesPanel } from '@/app/(app)/vendedores/ComisionesPanel';
+import { toast } from 'sonner';
+
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const INFORME_11: InformeComisiones = {
   mes: '2026-11',
@@ -86,6 +89,7 @@ async function montar(opts: { getOk?: boolean; putOk?: boolean } = {}) {
 afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
+  (toast.success as jest.Mock).mockClear();
 });
 
 describe('carga del informe', () => {
@@ -316,5 +320,20 @@ describe('guardar el % (R9)', () => {
     fireEvent.click(boton());
     expect(await screen.findByText(/No se pudo guardar el porcentaje/)).toBeInTheDocument();
     expect(boton().disabled).toBe(false);
+  });
+});
+
+describe('aviso de exito al guardar el %', () => {
+  it('si el PUT responde OK avisa "Comisión guardada", aunque el % no haya cambiado', async () => {
+    await montar();
+    fireEvent.click(boton());
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Comisión guardada'));
+  });
+
+  it('si el PUT falla no avisa exito', async () => {
+    await montar({ putOk: false });
+    fireEvent.click(boton());
+    await screen.findByText(/No se pudo guardar el porcentaje/);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });

@@ -295,3 +295,16 @@
 - Historial: todas las filas visibles, sin scroll interno ni sticky. Decision de Pablo: una fila por venta (sin agrupar).
 - Ganancia por periodo: sin cortes en 390 px.
 - QA s29q PASA 5/5 (capturas revisadas por el Director). Pendiente s30: tabla Comisiones cortada en movil.
+
+## s31 (2026-12-03) - Historial de codigo unificado (N° de nota, empresa, imagen)
+- PRD R18. Flag vendedores-historial-unificado (false; falta release). Rama feat/s31 (sale de feat/s10i, que lleva 3 commits sin integrar a main).
+- En paralelo: s31-1 API (ea14a99), s31-2 UI (1a90ac8). Programador sonnet: claude-deep devolvio 401 (clave invalida) en Fase A; reintentar.
+- Verificacion del Director: test=0, build=0, diseno=OK, lint=1 (errores preexistentes, fuera de s31).
+- QA Fase E s31: PASA 8/8, 1.00 USD. El primer lanzamiento con -Detach (13:17) no llego a ejecutarse (sin log; causa no determinada); se relanzo en primer plano a las 16:34.
+- Hallazgos: filas repetidas = D14 (preexistente); nombre cortado en movil y cabecera a 1024 px -> BACKLOG.
+- s31-3: nombre de cliente a 390 px y cabecera de escritorio. Programador sonnet (deep 401 otra vez). El Director midio en Chrome, devolvio un desborde de 9 px y se corrigio. test=0 build=0.
+
+## Release s31 (2026-12-04)
+- Autorizado por Pablo (commit, push, deploy). Flag vendedores-historial-unificado = true. Incluye s10i-1..3 con su flag vendedores-buscador-todos = false.
+- Senal 3: auditoria (senal3-s31) sin bloqueantes; regresion R1-R18 (sin R11) y barrido (incompleto); 2 hallazgos altos preexistentes corregidos (BUGS.md 2026-12-04) y re-probados (rel-bugs PASA 3/3).
+- Programador: sonnet (claude-deep 401). Verificacion final con flag encendido: tsc=0 test=0 build=0 diseno=OK lint=1 (preexistente).

@@ -24,7 +24,10 @@ jest.mock('next/server', () => ({
   },
 }));
 
-jest.mock('@/config/feature-flags.json', () => ({ 'vendedores-modulo': true }));
+jest.mock('@/config/feature-flags.json', () => ({
+  'vendedores-modulo': true,
+  'vendedores-buscador-todos': false,
+}));
 
 jest.mock('@/lib/fechas', () => ({ hoyCL: () => '2026-11-11' }));
 
@@ -37,6 +40,13 @@ type Params = { params: { empresa: string; nota: string } };
 function pedir(empresa = 'vida', nota = '002499'): [Request, Params] {
   return [
     { url: `http://localhost/api/vendedores/notas/${empresa}/${nota}` } as Request,
+    { params: { empresa, nota } },
+  ];
+}
+
+function pedirCon(empresa: string, nota: string, tipo: string): [Request, Params] {
+  return [
+    { url: `http://localhost/api/vendedores/notas/${empresa}/${nota}?tipo=${encodeURIComponent(tipo)}` } as Request,
     { params: { empresa, nota } },
   ];
 }
@@ -71,11 +81,13 @@ beforeEach(() => {
   queryMock.mockReset();
   queryMock.mockImplementation(() => Promise.resolve([]));
   flags['vendedores-modulo'] = true;
+  flags['vendedores-buscador-todos'] = false;
   sesion('admin');
 });
 
 afterEach(() => {
   flags['vendedores-modulo'] = true;
+  flags['vendedores-buscador-todos'] = false;
 });
 
 describe('guardas (401 -> 403 -> 404)', () => {
@@ -177,5 +189,51 @@ describe('respuesta 200', () => {
     expect(res.status).toBe(500);
     await expect(res.json()).resolves.toEqual({ error: 'Error al consultar el detalle' });
     spy.mockRestore();
+  });
+});
+
+// s10i-2 — R5: query param opcional ?tipo=<id_tdocu>.
+describe('s10i-2 R5 — ?tipo (flag ON)', () => {
+  beforeEach(() => {
+    flags['vendedores-buscador-todos'] = true;
+  });
+
+  it('tipo que no coincide con el folio -> 404, sin consultar lineas', async () => {
+    queryMock.mockResolvedValueOnce([]);
+    const res = await GET(...pedirCon('vida', '000703', '203'));
+    expect(res.status).toBe(404);
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '000703', '203']);
+    expect(queryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin tipo: 200 y $3 null; las lineas usan el tipo de la cabecera', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, tipo: '301' }])
+      .mockResolvedValueOnce(LINEAS);
+
+    const res = await GET(...pedir('vida', '002499'));
+    expect(res.status).toBe(200);
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '002499', null]);
+    expect(queryMock.mock.calls[1][1]).toEqual(['002499', '301']);
+    await expect(res.json()).resolves.toMatchObject({ tipo: '301' });
+  });
+
+  it('tipo invalido -> 400 sin consultar', async () => {
+    for (const tipo of ['20a', '12345', '-1', '', '1.5']) {
+      expect((await GET(...pedirCon('vida', '002499', tipo))).status).toBe(400);
+    }
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('flag OFF ignora ?tipo: SQL, params y JSON actuales', async () => {
+    flags['vendedores-buscador-todos'] = false;
+    queryMock
+      .mockResolvedValueOnce([CABECERA])
+      .mockResolvedValueOnce(LINEAS);
+
+    const res = await GET(...pedirCon('vida', '002499', '203'));
+    expect(res.status).toBe(200);
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '002499']);
+    await expect(res.json()).resolves.not.toHaveProperty('tipo');
   });
 });

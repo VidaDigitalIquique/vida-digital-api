@@ -114,3 +114,16 @@ Al cerrar cada item: commit con causa raiz, entrada en BUGS.md, cerrar el pendie
 ## D15 (MEDIA, permisos, preexistente) - El rol vendedor ve y puede abrir 'Sincronizar WinFac' (/admin/importar), 'Categorias' y 'Crear Catalogo'  [ACEPTADO por Pablo 2026-11-26: el vendedor puede entrar a /admin/importar, se deja asi]
 - Evidencia: QA s14 abrio /admin/importar con sesion de vendedor y cargo 'Sincronizacion Maestra' con el boton 'Sincronizar ahora' (no se pulso). Causa: middleware RUTAS_POR_ROL.vendedor ya incluia '/admin/importar' antes de s14 (commit 0edfbff) y MobileNav usa comercial = admin || vendedor para esos items. NO lo introdujo s14.
 - Decision pendiente de Pablo: si el vendedor debe poder sincronizar WinFac / editar categorias. No se cambia sin su palabra.
+
+## Notas s31 (2026-12-03) - Historial de codigo unificado
+- D14 sigue visible en la base de PRUEBAS (sanjh 001833 / 0090: 2 lineas guardadas 2 veces, knumdocu '002049' y '000000002049'); el Historial unificado las muestra dobles. Produccion no se consulto.
+- Pulido del nombre partido y la cabecera: ARREGLADO en s31-3. Queda: bajo 380 px un apellido de 13+ letras aun se parte; /admin/categorias tiene scroll de pagina de ~113-145 px en escritorio (la pagina ya lo tenia).
+- ImageWithFallback con src=null puede pedir una URL de Cloudinary que da 404; "Sin imagen" en 10 px.
+
+## Pendientes del QA de regresion (2026-12-03, preexistentes)
+- Consola: aviso de "key" en DeudasAdminClient; avisos de hidratacion "style" (Garantias).
+- /garantias: el total no sigue al filtro; "Creacion" sin tilde; boton de cierre del Historial sin nombre accesible.
+- /pettycash: lista dias futuros; saldo positivo en rojo.
+- Badge de Seguimientos (56) distinto del contador de Activos (76), sin explicar.
+- D14 tambien en vida (XS-2, nota 000192).
+- No probado en el barrido: varios botones y filtros (ver logs\qa-rel-barrido-c2.md). R11 (modulo apagado) y el recalculo de R16 en pantalla no se probaron.

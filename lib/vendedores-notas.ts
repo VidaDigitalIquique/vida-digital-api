@@ -2,6 +2,7 @@ import { sql } from '@/lib/db';
 import { schemaDeEmpresa } from '@/lib/ventas-producto';
 import {
   diferenciaNota,
+  esVenta,
   sumaLineas,
   type DetalleNota,
   type LineaDetalle,
@@ -44,6 +45,7 @@ export interface NotaVenta {
   estado: EstadoNota;
   visacion: string | null;
   fecha_facturacion: string | null;
+  tipo?: string | null;
   codigo_coincide?: string | null;
 }
 
@@ -183,11 +185,18 @@ export function reglasModulo(esquema: EmpresaSlug): string {
     AND EXISTS (SELECT 1 FROM ${esquema}.itemdcto i WHERE i.knumfoli = m.knumfoli)`;
 }
 
+/** Buscador con flag vendedores-buscador-todos: todos los movimientos, solo corta por fecha. $1 = hoy. */
+export function reglasBuscador(esquema: EmpresaSlug): string {
+  void esquema; // firma simetrica con reglasModulo; hoy el corte es igual en ambos esquemas
+  return 'm.fechanvt <= $1::date';
+}
+
 // Columna del rango: SOLO desde este mapa fijo, nunca desde el texto del usuario.
 const COLUMNA_FECHA: Record<ModoFecha, string> = { venta: 'm.fechanvt', facturacion: 'm.fechadoc' };
 
 // Columnas de NotaVenta: solo cabecera, nunca costo/ganancia/precio.
-function camposNota(esquema: EmpresaSlug): string {
+function camposNota(esquema: EmpresaSlug, conTipo = false): string {
+  const tipo = conTipo ? `,\n         m.id_tdocu::text AS tipo` : '';
   return `SELECT '${esquema}' AS empresa,
          m.knumfoli::text AS nota,
          to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha_venta,
@@ -197,7 +206,7 @@ function camposNota(esquema: EmpresaSlug): string {
          CASE WHEN m.pestadot='3' AND btrim(COALESCE(m.visaadua,'')) <> ''
               THEN 'facturada' ELSE 'pendiente' END AS estado,
          NULLIF(btrim(COALESCE(m.visaadua,'')),'') AS visacion,
-         to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_facturacion`;
+         to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_facturacion${tipo}`;
 }
 
 function bloqueNotas(esquema: EmpresaSlug, modoFecha: ModoFecha): string {
@@ -252,10 +261,11 @@ type FilaNota = {
   fecha_facturacion: string | null;
   total?: unknown;
   prioridad?: unknown;
+  tipo?: string | null;
   codigo_coincide?: string | null;
 };
 
-function mapearNotas(filas: FilaNota[]): NotaVenta[] {
+function mapearNotas(filas: FilaNota[], conTipo = false): NotaVenta[] {
   return filas.map((r) => {
     const empresa: EmpresaSlug = r.empresa === 'sanjh' ? 'sanjh' : 'vida';
     return {
@@ -269,6 +279,7 @@ function mapearNotas(filas: FilaNota[]): NotaVenta[] {
       estado: r.estado === 'facturada' ? 'facturada' : 'pendiente',
       visacion: r.visacion ?? null,
       fecha_facturacion: r.fecha_facturacion ?? null,
+      ...(conTipo ? { tipo: r.tipo == null ? null : String(r.tipo) } : {}),
       ...(Number(r.prioridad) === 2 && r.codigo_coincide != null
         ? { codigo_coincide: r.codigo_coincide }
         : {}),
@@ -320,7 +331,7 @@ export function normalizarBusqueda(q: string): {
   };
 }
 
-function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false): string {
+function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false, todos = false): string {
   const extra = porCodigo
     ? `,
          c.codigo AS codigo_coincide,
@@ -341,9 +352,9 @@ function bloqueBusqueda(esquema: EmpresaSlug, porCodigo = false): string {
     : '';
   const porCodigoWhere = porCodigo ? '\n      OR c.codigo IS NOT NULL' : '';
   return `
-  ${camposNota(esquema)}${extra}
+  ${camposNota(esquema, todos)}${extra}
   FROM ${esquema}.movidcto m${lateral}
-  WHERE ${reglasModulo(esquema)}
+  WHERE ${todos ? reglasBuscador(esquema) : reglasModulo(esquema)}
     AND (($2::text IS NOT NULL AND ltrim(m.knumfoli::text,'0') LIKE ($2::text || '%'))
       OR ${TEXTO_CLIENTE} LIKE ('%' || $3::text || '%') ESCAPE '\\'${porCodigoWhere})`;
 }
@@ -353,11 +364,12 @@ export function construirConsultaBusqueda(
   q: string,
   hoy: string,
   limit = 8,
-  porCodigo = false
+  porCodigo = false,
+  todos = false
 ): { text: string; params: unknown[] } {
   const { patronNota, patronCliente, patronCodigo } = normalizarBusqueda(q);
   const bloques = (['vida', 'sanjh'] as EmpresaSlug[])
-    .map((e) => bloqueBusqueda(e, porCodigo))
+    .map((e) => bloqueBusqueda(e, porCodigo, todos))
     .join('\n  UNION ALL\n');
   if (!porCodigo) {
     const text = `SELECT n.*
@@ -376,11 +388,12 @@ LIMIT $5`;
 export async function buscarNotas(
   q: string,
   hoy: string,
-  porCodigo = false
+  porCodigo = false,
+  todos = false
 ): Promise<{ notas: NotaVenta[] }> {
-  const { text, params } = construirConsultaBusqueda(q, hoy, 8, porCodigo);
+  const { text, params } = construirConsultaBusqueda(q, hoy, 8, porCodigo, todos);
   const filas = (await sql.query(text, params)) as unknown as FilaNota[];
-  return { notas: mapearNotas(filas ?? []) };
+  return { notas: mapearNotas(filas ?? [], todos) };
 }
 
 type FilaCodigo = { empresa: string; codigo: string | null };
@@ -415,10 +428,33 @@ LIMIT 6`;
     });
 }
 
+/**
+ * Historial unificado: una opcion por codigo (sin distinguir mayusculas ni espacios).
+ * Funcion pura; usa el texto del primer codigo encontrado.
+ */
+export function unificarCodigos(
+  codigos: { empresa: EmpresaSlug; empresa_nombre: string; codigo: string }[]
+): { empresa: 'todas'; empresa_nombre: string; codigo: string }[] {
+  const porCodigo = new Map<string, { codigo: string; empresas: Set<EmpresaSlug> }>();
+  for (const c of codigos) {
+    const clave = c.codigo.trim().toUpperCase();
+    const g = porCodigo.get(clave) ?? { codigo: c.codigo, empresas: new Set<EmpresaSlug>() };
+    g.empresas.add(c.empresa);
+    porCodigo.set(clave, g);
+  }
+  return Array.from(porCodigo.values()).map(({ codigo, empresas }) => ({
+    empresa: 'todas' as const,
+    empresa_nombre: empresas.size > 1
+      ? `${NOMBRE_EMPRESA.vida} y ${NOMBRE_EMPRESA.sanjh}`
+      : NOMBRE_EMPRESA[Array.from(empresas)[0]],
+    codigo,
+  }));
+}
+
 type FilaDetalle = {
   nota: string; fecha_venta: string; estado: string; total_usd: unknown;
   cliente: string | null; cliente_factura: string | null; vendedor: string | null;
-  visacion: string | null; fecha_visacion: string | null;
+  visacion: string | null; fecha_visacion: string | null; tipo?: string | null;
 };
 
 type FilaLineaDetalle = {
@@ -426,8 +462,21 @@ type FilaLineaDetalle = {
   cajas: unknown; total_linea: unknown; imagen_url: string | null;
 };
 
-export function construirConsultaDetalle(esquema: EmpresaSlug): { cabecera: string; lineas: string } {
+export function construirConsultaDetalle(
+  esquema: EmpresaSlug,
+  todos = false
+): { cabecera: string; lineas: string } {
   const empresaId = esquema === 'sanjh' ? 1 : 2; // vida=2, sanjh=1
+  // s10i-2: con el flag ON la cabecera acepta todos los movimientos y el tipo
+  // opcional; las lineas se identifican por (knumfoli + id_tdocu) — V2 confirmo
+  // que en la replica las lineas comparten id_tdocu con su cabecera.
+  const columnasTipo = todos ? ',\n       m.id_tdocu::text AS tipo' : '';
+  const reglasCabecera = todos
+    ? `${reglasBuscador(esquema)}\n  AND ($3::text IS NULL OR m.id_tdocu = $3)`
+    : reglasModulo(esquema);
+  const filtroLineas = todos
+    ? 'i.knumfoli = $1\n  AND btrim(i.id_tdocu) = $2'
+    : 'i.knumfoli = $1';
   return {
     cabecera: `SELECT m.knumfoli::text AS nota,
        to_char(m.fechanvt, 'YYYY-MM-DD') AS fecha_venta,
@@ -438,9 +487,9 @@ export function construirConsultaDetalle(esquema: EmpresaSlug): { cabecera: stri
        CASE WHEN m.pestadot='3' AND btrim(COALESCE(m.visaadua,'')) <> ''
             THEN 'facturada' ELSE 'pendiente' END AS estado,
        NULLIF(btrim(COALESCE(m.visaadua,'')),'') AS visacion,
-       to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_visacion
+       to_char(m.fechadoc, 'YYYY-MM-DD') AS fecha_visacion${columnasTipo}
 FROM ${esquema}.movidcto m
-WHERE ${reglasModulo(esquema)}
+WHERE ${reglasCabecera}
   AND m.knumfoli = $2
 LIMIT 1`,
     // La imagen se trae con LATERAL + LIMIT 1: productos tiene una fila por
@@ -462,7 +511,7 @@ LEFT JOIN LATERAL (
   ORDER BY p.fecha_ingreso DESC NULLS LAST, p.id DESC
   LIMIT 1
 ) img ON true
-WHERE i.knumfoli = $1
+WHERE ${filtroLineas}
 ORDER BY i.kdocitem, i.codunico`,
   };
 }
@@ -471,28 +520,38 @@ ORDER BY i.kdocitem, i.codunico`,
 export async function fetchDetalleNota(
   esquema: EmpresaSlug,
   nota: string,
-  hoy: string
+  hoy: string,
+  tipo: string | null = null,
+  todos = false
 ): Promise<DetalleNota | null> {
-  const { cabecera, lineas } = construirConsultaDetalle(esquema);
-  const filas = (await sql.query(cabecera, [hoy, nota])) as unknown as FilaDetalle[];
+  const { cabecera, lineas } = construirConsultaDetalle(esquema, todos);
+  const paramsCabecera = todos ? [hoy, nota, tipo] : [hoy, nota];
+  const filas = (await sql.query(cabecera, paramsCabecera)) as unknown as FilaDetalle[];
   const cab = filas?.[0];
   if (!cab) return null;
 
-  const filasLineas = (await sql.query(lineas, [nota])) as unknown as FilaLineaDetalle[];
+  const paramsLineas = todos ? [nota, cab.tipo ?? null] : [nota];
+  const filasLineas = (await sql.query(lineas, paramsLineas)) as unknown as FilaLineaDetalle[];
   const lineasMapeadas: LineaDetalle[] = (filasLineas ?? []).map((r) => ({
     codigo: r.codigo ?? '', costo: Number(r.costo) || 0, precio: Number(r.precio) || 0,
     cajas: Number(r.cajas) || 0, unidades: Number(r.unidades) || 0,
     total_linea: Number(r.total_linea) || 0, imagen_url: r.imagen_url ?? null,
   }));
 
-  const total = Number(cab.total_usd) || 0;
-  return {
+  // No-venta (traspaso/movimiento): el total de WinFac no aplica (D13/D14 son de ventas);
+  // se usa la suma de lineas y no hay diferencia que avisar. Flag OFF: todo como hoy.
+  const noVenta = todos && !esVenta(cab.tipo);
+  const total = noVenta ? sumaLineas(lineasMapeadas) : Number(cab.total_usd) || 0;
+  const detalle: DetalleNota = {
     empresa: esquema, empresa_nombre: NOMBRE_EMPRESA[esquema],
     nota: String(cab.nota), fecha_venta: String(cab.fecha_venta),
     cliente: cab.cliente ?? '', cliente_factura: cab.cliente_factura ?? '',
     vendedor: cab.vendedor ?? '', total_usd: total,
     estado: cab.estado === 'facturada' ? 'facturada' : 'pendiente',
     visacion: cab.visacion ?? null, fecha_visacion: cab.fecha_visacion ?? null,
-    lineas: lineasMapeadas, diferencia_usd: diferenciaNota(total, sumaLineas(lineasMapeadas)),
+    lineas: lineasMapeadas,
+    diferencia_usd: noVenta ? null : diferenciaNota(total, sumaLineas(lineasMapeadas)),
   };
+  // Flag OFF: el objeto (y su JSON) queda identico al actual, sin la clave tipo.
+  return todos ? { ...detalle, tipo: cab.tipo ?? null } : detalle;
 }

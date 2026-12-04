@@ -17,13 +17,13 @@ export function Toolbar({ isAdmin }: { isAdmin: boolean }) {
   const rol = (session?.user as any)?.rol as string;
 
   const btn = (active: boolean) => cn(
-    'flex items-center gap-1.5 px-3 py-2 rounded-md text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900',
+    'flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-md text-base font-medium uppercase transition-all hover:bg-zinc-100 dark:hover:bg-zinc-900',
     active ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'text-zinc-600 dark:text-zinc-400'
   );
 
   return (
     <div className="hidden md:flex w-full border-b border-zinc-100 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/70">
-      <div className="flex items-center gap-1 max-w-7xl mx-auto px-4 py-1 w-full">
+      <div className="flex flex-wrap items-center gap-2 max-w-7xl mx-auto px-4 py-1 w-full">
         <Link href="/prenotas" className={btn(pathname.startsWith('/prenotas'))}>
           <FileText className="w-4 h-4" /><span>Pre-notas</span>
         </Link>

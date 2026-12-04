@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { fechaDiaCL } from '@/lib/fechas';
 import { formatUSD } from '@/lib/utils';
+import { ImageWithFallback } from '@/components/ImageWithFallback';
 
-type Empresa = 'vida' | 'sanjh';
+type Empresa = 'vida' | 'sanjh' | 'todas';
 
 interface FilaHistorial {
   fecha: string;
   nota: string;
+  empresa?: 'vida' | 'sanjh';
+  empresa_nombre?: string;
   cliente: string | null;
   precio: number;
   cajas: number;
@@ -35,6 +38,7 @@ interface RespuestaHistorial {
   empresa: Empresa;
   empresa_nombre: string;
   ver_costo: boolean;
+  imagen_url?: string | null;
   precios: PreciosHistorial;
   grupos: GrupoHistorial[];
 }
@@ -66,11 +70,23 @@ const BOTON = 'min-h-12 min-w-12 rounded-md border border-zinc-300 px-3 py-2 tex
 // ("$15.00") + ~57 ("24.56 %") + ~62 ("Cantidad") = ~267 px < 319 px, asi que
 // la tabla auto encoge sola y no hace falta table-fixed (que recortaria los
 // valores nowrap al ignorar el contenido).
+// s31-3: apellidos de hasta 14 mayusculas (UTTAMCHANDANI) se partian porque
+// Cliente caia al piso de 6rem. Desde 380 px el piso sube a 8.5rem (136 px:
+// ~120 de texto + px-2); 136 + ~174 de numericas = ~310 < ~319 utiles. Bajo
+// 380 px (~304 utiles) no cabria, asi que alli sigue el piso de 6rem.
+// Medicion real (Chrome, admin, 'todas', 390 px): con el piso de 8.5rem el
+// wrapper quedaba 9 px corto (scrollWidth - clientWidth = 9) y cortaba
+// "Cantidad de cajas". Con 'todas' el grupo gana 8 px por lado bajo sm
+// (-mx-2 sm:mx-0): +16 px utiles, sin tocar el piso ni las numericas.
 const TH_BASE = 'bg-zinc-50 py-2 font-medium text-zinc-500 dark:bg-zinc-900';
 const TH = `${TH_BASE} px-2 text-left sm:px-3`;
 const TH_NUM = `${TH_BASE} min-w-[3rem] px-1.5 text-right sm:px-3`;
-const TD_CLIENTE = 'min-w-[6rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
+const TD_CLIENTE = 'min-w-[6rem] min-[380px]:min-w-[8.5rem] break-words [overflow-wrap:anywhere] px-2 py-2 sm:min-w-[8rem] sm:px-3';
 const TD_NUM = 'whitespace-nowrap px-1.5 py-2 text-right tabular-nums sm:px-3';
+
+// Solo con 'todas': bajo sm nota y empresa van como 2.ª linea de la celda Cliente
+// (4 columnas como hoy, sin cortar valores); desde sm son columnas propias.
+const OCULTA_MOVIL = 'hidden sm:table-cell';
 
 const cajas = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const porcentaje = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(2)} %`);
@@ -114,6 +130,7 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
   }, [empresa, codigo, intento]);
 
   const vacio = datos !== null && datos.grupos.length === 0;
+  const todas = empresa === 'todas';
   const explicacionMedio = datos && datos.precios.precio_medio_status !== 'ok'
     ? EXPLICACION_MEDIO[datos.precios.precio_medio_status]
     : undefined;
@@ -150,14 +167,28 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
 
       {!cargando && !error && datos && !vacio && (
         <>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Tile etiqueta="Mínimo" valor={dinero(datos.precios.precio_minimo)} />
-            <Tile etiqueta="Medio" valor={dinero(datos.precios.precio_medio)} nota={explicacionMedio} />
-            <Tile etiqueta="Máximo" valor={dinero(datos.precios.precio_maximo)} />
+          <div className={todas ? 'flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6' : undefined}>
+            {todas && (
+              <div className="relative h-32 w-32 shrink-0 lg:h-48 lg:w-48">
+                <ImageWithFallback
+                  src={datos.imagen_url}
+                  codigo={codigo}
+                  empresaSlug="vida"
+                  alt={`Imagen del producto ${codigo}`}
+                  fill
+                  className="rounded-md border border-zinc-200 dark:border-zinc-800"
+                />
+              </div>
+            )}
+            <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
+              <Tile etiqueta="Mínimo" valor={dinero(datos.precios.precio_minimo)} />
+              <Tile etiqueta="Medio" valor={dinero(datos.precios.precio_medio)} nota={explicacionMedio} />
+              <Tile etiqueta="Máximo" valor={dinero(datos.precios.precio_maximo)} />
+            </div>
           </div>
 
           {/* 3 columnas dan ~379 px por bloque y no caben las 4 columnas: 2 en md y xl. */}
-          <div className="grid gap-6 md:grid-cols-2">
+          <div data-testid="grupos-historial" className={`grid gap-6 ${todas ? '-mx-2 sm:mx-0' : 'md:grid-cols-2'}`}>
             {datos.grupos.map((grupo) => (
               <section
                 key={grupo.vendedor}
@@ -172,6 +203,12 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
                     <thead>
                       <tr>
                         <th scope="col" className={TH}>Cliente</th>
+                        {todas && (
+                          <>
+                            <th scope="col" className={`${TH} ${OCULTA_MOVIL}`}>Nota de venta</th>
+                            <th scope="col" className={`${TH} ${OCULTA_MOVIL}`}>Empresa</th>
+                          </>
+                        )}
                         <th scope="col" className={TH_NUM}>Precio de venta</th>
                         {datos.ver_costo && (
                           <th
@@ -189,11 +226,26 @@ export function HistorialCodigo({ empresa, codigo, onVolver }: Props) {
                     <tbody>
                       {grupo.filas.map((f, i) => (
                         <tr
-                          key={`${f.nota}-${i}`}
+                          key={`${f.empresa ?? empresa}-${f.nota}-${i}`}
+                          data-testid="fila-historial"
                           title={`Nota ${f.nota} · ${fechaDiaCL(f.fecha)}`}
                           className="border-t border-zinc-100 dark:border-zinc-800"
                         >
-                          <td className={TD_CLIENTE}>{f.cliente ?? '—'}</td>
+                          <td className={TD_CLIENTE}>
+                            {f.cliente ?? '—'}
+                            {todas && (
+                              <span className="flex flex-wrap gap-x-2 text-xs text-zinc-500 sm:hidden">
+                                <span className="whitespace-nowrap font-mono">{f.nota}</span>
+                                <span className="whitespace-nowrap">{f.empresa_nombre}</span>
+                              </span>
+                            )}
+                          </td>
+                          {todas && (
+                            <>
+                              <td className={`${OCULTA_MOVIL} whitespace-nowrap px-3 py-2 font-mono`}>{f.nota}</td>
+                              <td className={`${OCULTA_MOVIL} whitespace-nowrap px-3 py-2`}>{f.empresa_nombre}</td>
+                            </>
+                          )}
                           <td className={TD_NUM}>{formatUSD(f.precio)}</td>
                           {datos.ver_costo && (
                             <td className={TD_NUM}>{porcentaje(f.porcentaje)}</td>

@@ -9,6 +9,9 @@ import {
   sumaLineas,
   totalGanancia,
   diferenciaNota,
+  TIPOS_VENTA,
+  esVenta,
+  etiquetaTipo,
   type LineaDetalle,
 } from '@/lib/vendedores-detalle';
 import { construirConsultaDetalle, fetchDetalleNota } from '@/lib/vendedores-notas';
@@ -232,5 +235,128 @@ describe('fetchDetalleNota', () => {
     await fetchDetalleNota('vida', "1'; DROP TABLE vida.movidcto; --", '2026-11-11');
     const text = String(queryMock.mock.calls[0][0]);
     expect(text).not.toContain('DROP TABLE');
+  });
+});
+
+// s10i-2 — R4: identidad del documento; R5: tipo opcional.
+describe('s10i-2 R4 — consulta con identidad de documento (flag ON)', () => {
+  it('cabecera: reglasBuscador, columna tipo y $3 opcional', () => {
+    const { cabecera } = construirConsultaDetalle('vida', true);
+    expect(cabecera).toContain('m.fechanvt <= $1::date');
+    expect(cabecera).toContain('m.id_tdocu::text AS tipo');
+    expect(cabecera).toContain('($3::text IS NULL OR m.id_tdocu = $3)');
+    expect(cabecera).not.toContain("m.tipomovi='V'");
+    expect(cabecera).not.toContain("NOT IN ('PABLO BRAVO','EMPRESA')");
+  });
+
+  it('lineas: filtran por el id_tdocu de la cabecera, sin docuzofr', () => {
+    const { lineas } = construirConsultaDetalle('vida', true);
+    expect(lineas).toContain('btrim(i.id_tdocu) = $2');
+    expect(lineas).not.toContain('docuzofr');
+  });
+
+  it('flag OFF conserva el SQL actual, sin tipo ni $3', () => {
+    const { cabecera, lineas } = construirConsultaDetalle('vida', false);
+    expect(cabecera).toBe(construirConsultaDetalle('vida').cabecera);
+    expect(lineas).toBe(construirConsultaDetalle('vida').lineas);
+    expect(cabecera).not.toContain('AS tipo');
+    expect(cabecera).not.toContain('$3');
+    expect(lineas).not.toContain('id_tdocu');
+  });
+});
+
+describe('s10i-2 R4/R5 — fetchDetalleNota con tipo', () => {
+  it('flag ON: [hoy, nota, tipo] a la cabecera y [nota, tipo_cabecera] a las lineas', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, tipo: '301' }])
+      .mockResolvedValueOnce([
+        { codigo: 'X', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '2', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', null, true);
+
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '000703', null]);
+    expect(queryMock.mock.calls[1][1]).toEqual(['000703', '301']);
+    expect(d?.tipo).toBe('301');
+  });
+
+  it('tipo pedido que no coincide: cabecera vacia -> null (404) sin consultar lineas', async () => {
+    queryMock.mockResolvedValueOnce([]);
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', '203', true);
+    expect(d).toBeNull();
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '000703', '203']);
+    expect(queryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('flag OFF: params actuales y JSON sin la clave tipo', async () => {
+    queryMock.mockResolvedValueOnce([CABECERA]).mockResolvedValueOnce([]);
+    const d = await fetchDetalleNota('sanjh', '003816', '2026-11-11');
+    expect(queryMock.mock.calls[0][1]).toEqual(['2026-11-11', '003816']);
+    expect(queryMock.mock.calls[1][1]).toEqual(['003816']);
+    expect(d).not.toHaveProperty('tipo');
+  });
+});
+
+// s10i-3 — R6: un no-venta no dispara el aviso D13/D14.
+describe('s10i-3 R6 — helpers de tipo', () => {
+  it('TIPOS_VENTA son 203, 551 y 554', () => {
+    expect(TIPOS_VENTA).toEqual(['203', '551', '554']);
+  });
+
+  it('esVenta: ventas y sin tipo -> true; traspaso/otro -> false', () => {
+    expect(esVenta('203')).toBe(true);
+    expect(esVenta('551')).toBe(true);
+    expect(esVenta('554')).toBe(true);
+    expect(esVenta(null)).toBe(true);
+    expect(esVenta(undefined)).toBe(true);
+    expect(esVenta('301')).toBe(false);
+    expect(esVenta('900')).toBe(false);
+  });
+
+  it('etiquetaTipo: Venta / Traspaso / Movimiento', () => {
+    expect(etiquetaTipo('203')).toBe('Venta');
+    expect(etiquetaTipo(null)).toBe('Venta');
+    expect(etiquetaTipo(undefined)).toBe('Venta');
+    expect(etiquetaTipo('301')).toBe('Traspaso');
+    expect(etiquetaTipo('900')).toBe('Movimiento');
+  });
+});
+
+describe('s10i-3 R6 — fetchDetalleNota no-venta', () => {
+  it('traspaso (301): total = suma de lineas y diferencia_usd null', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '000703', total_usd: 500, tipo: '301' }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '120', imagen_url: null },
+        { codigo: 'B', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '80', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '000703', '2026-11-11', '301', true);
+    expect(d?.total_usd).toBe(200);
+    expect(d?.diferencia_usd).toBeNull();
+  });
+
+  it('venta (203): conserva el total de WinFac y la diferencia', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '002510', total_usd: 500, tipo: '203' }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '620', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '002510', '2026-11-11', '203', true);
+    expect(d?.total_usd).toBe(500);
+    expect(d?.diferencia_usd).toBeCloseTo(120, 10);
+  });
+
+  it('flag OFF sin tipo se trata como venta: total y diferencia como hoy', async () => {
+    queryMock
+      .mockResolvedValueOnce([{ ...CABECERA, nota: '002499', total_usd: 2550 }])
+      .mockResolvedValueOnce([
+        { codigo: 'A', costo: '1', precio: '2', cajas: '1', unidades: '1', total_linea: '2731.5', imagen_url: null },
+      ]);
+
+    const d = await fetchDetalleNota('vida', '002499', '2026-11-11');
+    expect(d?.total_usd).toBe(2550);
+    expect(d?.diferencia_usd).toBeCloseTo(181.5, 10);
   });
 });

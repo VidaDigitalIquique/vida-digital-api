@@ -98,3 +98,18 @@
 ## B-20261127 - Plantillas con barra invertida antes de ${...} (drawer de productos, usuarios, despachos)  [RESUELTO 2026-11-27 s20]
 - Causa raiz: barra invertida antes de `${` en plantillas de texto: JS no interpola. 10 sitios: ProductDrawer (URL del PUT en guardar precios y marcar como visto; botones hoy deshabilitados por DISABLED_V2, sin efecto visible), admin/usuarios (3 className sin colores) y despachos (2 toasts, ancho de la barra de progreso, clase de fila).
 - Fix: quitar la barra invertida en esos 10 sitios. Guardia permanente `__tests__/sin-escapes-literales.test.ts` (falla si reaparece en app/, components/ o lib/).
+## [2026-12-04] — "Registrar interaccion" en /seguimientos/[empresa]/[folio] crea entradas sin contenido
+- Tipo: A (validacion faltante, UI + API)
+- Causa raiz: ni `SeguimientoDetalleClient` (crear/editar), ni el POST de `app/api/seguimientos/[id]/interacciones/route.ts`, ni el PATCH de `.../[intId]/route.ts` exigian contenido: Observacion y Proximo contacto vacios se guardaban como NULL/NULL.
+- Fix aplicado: se exige al menos uno (observacion con algo mas que espacios, o fecha). API: 400 `Ingresa una observación o una fecha de próximo contacto` en POST y PATCH. UI: `toast.error` con el mismo mensaje en crear y editar, sin llamar a la API.
+- Verificacion: `interaccion-vacia.test.ts` (API, 4 casos vacios x POST/PATCH + 3 validos) y `SeguimientoDetalleClient.test.tsx` (UI, 3 casos de bloqueo + 1 valido), fallaban antes del fix; jest 154/154, vitest 81/81, tsc y build OK.
+- Zona fragil: el mensaje y la regla estan duplicados en 3 sitios (UI `MSG_VACIA`, POST, PATCH); si cambia la regla, cambiar los tres. Eliminar contenido de una interaccion existente ahora solo es posible borrandola.
+- Commit: ver git log
+
+## [2026-12-04] — /vendedores, Comisiones: "Guardar" no da ninguna senal de exito
+- Tipo: A (feedback faltante, UI)
+- Causa raiz: `guardar()` en `app/(app)/vendedores/ComisionesPanel.tsx` solo manejaba el error del PUT (`setAvisoPct`); en exito no avisaba, y si el % no cambiaba la pantalla quedaba identica.
+- Fix aplicado: `toast.success('Comisión guardada')` (sonner, el mismo de caja-mayor; `<Toaster>` ya esta montado en `app/layout.tsx`) tras el PUT OK. El aviso de error no cambia.
+- Verificacion: 2 tests nuevos en `__tests__/vendedores-comisiones-panel.test.tsx` (exito avisa, fallo no avisa); el de exito fallaba antes del fix.
+- Zona fragil: el test mockea `sonner`; si el panel cambia de mecanismo de aviso, actualizar el mock.
+- Commit: ver git log

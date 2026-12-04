@@ -10,10 +10,11 @@ import { fetchDetalleNota } from '@/lib/vendedores-notas';
 export const dynamic = 'force-dynamic';
 
 const NOTA_VALIDA = /^\d{1,10}$/;
+const TIPO_VALIDO = /^\d{1,4}$/;
 
 type RouteContext = { params: { empresa: string; nota: string } };
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
@@ -27,8 +28,20 @@ export async function GET(_request: Request, { params }: RouteContext) {
   if (!esquema) return NextResponse.json({ error: 'empresa inválida' }, { status: 400 });
   if (!NOTA_VALIDA.test(params.nota)) return NextResponse.json({ error: 'nota inválida' }, { status: 400 });
 
+  // s10i-2: identidad de documento opcional (?tipo=id_tdocu), solo con el flag ON.
+  // Con el flag OFF se ignora por completo para que la respuesta siga identica.
+  const todos = Boolean(flags['vendedores-buscador-todos']);
+  let tipo: string | null = null;
+  if (todos) {
+    const raw = new URL(request.url).searchParams.get('tipo');
+    if (raw !== null) {
+      if (!TIPO_VALIDO.test(raw)) return NextResponse.json({ error: 'tipo inválido' }, { status: 400 });
+      tipo = raw;
+    }
+  }
+
   try {
-    const detalle = await fetchDetalleNota(esquema, params.nota, hoyCL());
+    const detalle = await fetchDetalleNota(esquema, params.nota, hoyCL(), tipo, todos);
     if (!detalle) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
     return NextResponse.json(detalle);
   } catch (error) {

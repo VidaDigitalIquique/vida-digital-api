@@ -481,8 +481,7 @@ export function CategoriasClient({
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div
-        className="flex overflow-hidden"
-        style={{ height: 'calc(100vh - 8rem)' }}
+        className="flex h-[calc(100vh-8rem)] overflow-hidden md:h-[calc(100vh-11rem)]"
         onMouseMove={(e) => {
           if (!dividerDragRef.current) return;
           const newWidth = Math.min(600, Math.max(280, e.clientX));

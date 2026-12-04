@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { formatUSD } from '@/lib/utils';
 import { validarPct, type InformeComisiones } from '@/lib/comisiones-utils';
 
@@ -91,6 +92,7 @@ export function ComisionesPanel(
         setData(json);
         setMes(json.mes);
         setPct(texto);
+        toast.success('Comisión guardada');
       })
       .catch(() => setAvisoPct(true))
       .finally(() => {

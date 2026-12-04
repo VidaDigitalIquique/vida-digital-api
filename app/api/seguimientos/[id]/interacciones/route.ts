@@ -37,6 +37,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const { tipo, resultado, proximo_contacto } = await request.json();
     if (!TIPOS.includes(tipo)) return NextResponse.json({ error: 'tipo inválido' }, { status: 400 });
+    if (!String(resultado ?? '').trim() && !proximo_contacto) return NextResponse.json({ error: 'Ingresa una observación o una fecha de próximo contacto' }, { status: 400 });
     const seguimiento_id = parseInt(params.id, 10);
     const creado_por = parseInt((session!.user as any).id, 10);
     const [row] = await sql`
