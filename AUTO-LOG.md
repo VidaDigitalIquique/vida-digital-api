@@ -314,3 +314,15 @@
 - Publicado a pedido de Pablo. QA en pruebas PASA 2/2; tsc/test/build ok, lint con errores previos.
 - Humo prod (repetido): anon/admin/bodeguero PASA; vendedor solo QA-VEN25 (falso positivo C2). El timeout QA-VEN05 de la primera corrida no se repitio.
 - Senal 3 parcial: sin ponytail-audit nuevo, sin regresion ni barrido completos. D14 en origen sigue pendiente.
+
+## 2026-12-17 - s32 + s33: notas con el mismo numero en Vida Digital y SANJH (rama feat/s32, SIN publicar)
+- Causa: /api/despachos/procesar guardaba la primera empresa del usuario (SANJH para todos). 271 de 338 notas Vida de 90 dias tienen numero ya usado en SANJH.
+- s32: empresa por cruce de folio + codigos con las ventas; columna despachos_bodega.empresa_origen (migrations/013). Flag bodega_despachos_empresa_auto=false.
+- s33a/s33b: busqueda con dos tarjetas + "por confirmar" y asignacion manual. Flag bodega_despachos_doble=false. tmp2: tests sin temporales.
+- Programador: deep (deepseek-flash). Oleada: s32 + s33a en paralelo; s33b despues.
+- Verificacion (s33-final): tsc=0 test=0 build=0 diseno=OK temporales=OK; lint=1 preexistente. QA Fase E oleada1: PASA 8/8 (0.84 USD), flags solo en pruebas.
+- NO verificado: lectura real de codigos por Gemini (no hay claves GEMINI en .env local). Probar con una foto al publicar.
+- Ponytail: audit 2026-12-17 (tag ponytail/2026-12-17-s32), informe en _dt/logs/audit-s32.md. Pendiente slice lim: hallazgos 1,3,5,9 (criticos) y resto.
+- Menores: el boton flotante de camara tapa el borde de botones; al buscar texto no numerico quedan las tarjetas anteriores.
+- Para publicar: aplicar migrations/013 en produccion ANTES de encender los flags; Senal 3.
+- Paso 3 (corregir fotos antiguas): fin de semana 19-20 dic.

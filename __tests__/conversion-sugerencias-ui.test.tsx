@@ -4,6 +4,8 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
+jest.setTimeout(20000); // el primer require compila la pagina y en la suite completa supera los 5 s por defecto
+
 jest.mock('@/config/feature-flags.json', () => ({ 'clientes-nuevos-visible': true }));
 
 jest.mock('next-auth/react', () => ({

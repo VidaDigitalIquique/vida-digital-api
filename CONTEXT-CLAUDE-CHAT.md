@@ -55,4 +55,4 @@ Preferencias de Pablo: evidencia verificable, leer los archivos reales antes de 
 ## 6. Cómo retomar (sugerido)
 1. Leer este archivo, `CLAUDE.md`, `BACKLOG-DEBUGGING.md` (D9, D13, D14) y `docs/como_instalar_sync_en_pc_de_pravin.md`.
 2. Preguntar a Pablo qué quiere priorizar: (a) ejecutar el plan D13/D14 con él en el PC de Pravin, (b) D9 seguridad, (c) nuevos módulos del PRD, (d) deuda de eslint/EXP.
-3. Cualquier slice nuevo: ciclo pBravoT (Fase A contrato → B tests rojos → C → D → verificar.ps1 + revisión propia → commit → Fase E si procede → deploy → `qa-prod.ps1`).
+3. Cualquier slice nuevo: ciclo pBravoT (Fase A contrato → B tests rojos → C → D → verificar.ps1 + revisión propia → commit → Fase E si procede → deploy → `qa-prod.ps1`).Último audit: ponytail/2026-12-17-s32 — _dt-vida-digital/logs/audit-s32.md. Último slice: s33 (rama feat/s32, sin publicar).
