@@ -14,5 +14,6 @@
   "vendedores-historial-codigo": true,
   "sync-fotos-reconciliacion": true,
   "vendedores-comisiones-margen": true,
-  "vendedores-historial-unificado": true
+  "vendedores-historial-unificado": true,
+  "bodega_despachos_empresa_auto": false
 }

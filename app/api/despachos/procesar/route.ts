@@ -4,8 +4,72 @@ import { sql } from '@/lib/db';
 import { NextResponse } from 'next/server';
 import { uploadImage } from '@/lib/cloudinary';
 import { callGeminiText } from '@/lib/gemini';
+import flags from '@/config/feature-flags.json';
+import { determinarEmpresaDespacho, normalizarCodigosDespacho } from '@/lib/despacho-empresa';
 
 const NULL_RESPONSES = new Set(['null', '0', '00', '000', '', 'none', 'n/a']);
+
+type LecturaDespacho = { folio: string | null; codigos: string[] };
+
+const SOLO_DIGITOS = /^\d+$/;
+const FOLIO_EN_TEXTO = /"folio"\s*:\s*"(\d+)"/i;
+
+function folioValido(raw: unknown): string | null {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return null;
+  const f = String(raw).trim();
+  if (!SOLO_DIGITOS.test(f) || NULL_RESPONSES.has(f.toLowerCase())) return null;
+  return f;
+}
+
+function parsearLecturaDespacho(raw: string | null | undefined): LecturaDespacho {
+  const text = (raw ?? '').trim();
+  if (!text) return { folio: null, codigos: [] };
+
+  let body = text;
+  if (body.startsWith('```')) {
+    const lineas = body.split('\n');
+    lineas.shift();
+    if (lineas.length && lineas[lineas.length - 1].trim().startsWith('```')) lineas.pop();
+    body = lineas.join('\n').trim();
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    if (SOLO_DIGITOS.test(text)) return { folio: folioValido(text), codigos: [] };
+    const m = FOLIO_EN_TEXTO.exec(text);
+    return { folio: m ? folioValido(m[1]) : null, codigos: [] };
+  }
+
+  const obj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  const folio = folioValido(obj?.folio);
+  const codigos = obj && Array.isArray(obj.codigos)
+    ? normalizarCodigosDespacho(obj.codigos)
+    : [];
+  return { folio, codigos };
+}
+
+async function callGeminiDespacho(b64Image: string, mime: string): Promise<LecturaDespacho> {
+  const sysPrompt =
+    'Eres un asistente especializado en leer documentos comerciales chilenos. ' +
+    'Devuelve SOLO un objeto JSON estricto con la forma {"folio":"<solo digitos o null>","codigos":["..."]}. ' +
+    'folio: numero de folio, nota de venta o guia de despacho (solo digitos; null si no se identifica). ' +
+    'codigos: codigos de producto visibles en el documento como strings. ' +
+    'Ignora RUTs, telefonos, fechas, totales y numero de documento. ' +
+    'Responde SOLO JSON, sin markdown.';
+
+  const text = await callGeminiText(
+    'Lee este documento y responde SOLO el JSON {"folio":"...","codigos":["..."]}.',
+    {
+      temperature: 0,
+      maxOutputTokens: 2000,
+      systemInstruction: sysPrompt,
+      images: [{ base64: b64Image, mimeType: mime }],
+    },
+  );
+  return parsearLecturaDespacho(text);
+}
 
 async function callGemini(b64Image: string, mime: string): Promise<string> {
   const sysPrompt =
@@ -49,11 +113,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Acceso denegado a esta empresa' }, { status: 403 });
     }
 
-    // 1. Llamar a Gemini para identificar el folio
-    const folio = await callGemini(imageBase64, mimeType);
+    const flagAuto = flags.bodega_despachos_empresa_auto === true;
 
-    if (folio === 'NULL') {
-      return NextResponse.json({ error: 'No se pudo identificar el folio', folio: null }, { status: 422 });
+    // 1. Llamar a Gemini para identificar el folio (y codigos con flag encendido)
+    let folio: string;
+    let codigos: string[] = [];
+    if (flagAuto) {
+      const lectura = await callGeminiDespacho(imageBase64, mimeType);
+      if (!lectura.folio) {
+        return NextResponse.json({ error: 'No se pudo identificar el folio', folio: null }, { status: 422 });
+      }
+      folio = lectura.folio;
+      codigos = lectura.codigos;
+    } else {
+      folio = await callGemini(imageBase64, mimeType);
+      if (folio === 'NULL') {
+        return NextResponse.json({ error: 'No se pudo identificar el folio', folio: null }, { status: 422 });
+      }
     }
 
     // 2. Subir imagen a Cloudinary en carpeta despachos/
@@ -67,10 +143,22 @@ export async function POST(request: Request) {
 
     // 3. Guardar en Neon
     const subidoPor = (session.user as any)?.name ?? (session.user as any)?.email ?? 'desconocido';
-    await sql`
-      INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por)
-      VALUES (${folio}, ${uploadResult.secure_url}, ${empresaId}, ${subidoPor})
-    `;
+    if (flagAuto) {
+      const det = codigos.length > 0 ? await determinarEmpresaDespacho(folio, codigos) : null;
+      const empresasUsuario: number[] = (session.user as { empresas?: number[] })?.empresas ?? [];
+      const autorizada = det !== null && empresasUsuario.includes(det.empresaId);
+      const empresaFinal = autorizada ? det!.empresaId : Number(empresaId);
+      const empresaOrigen = autorizada ? 'auto' : null;
+      await sql`
+        INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por, empresa_origen)
+        VALUES (${folio}, ${uploadResult.secure_url}, ${empresaFinal}, ${subidoPor}, ${empresaOrigen})
+      `;
+    } else {
+      await sql`
+        INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por)
+        VALUES (${folio}, ${uploadResult.secure_url}, ${empresaId}, ${subidoPor})
+      `;
+    }
 
     return NextResponse.json({ ok: true, folio, imagen_url: uploadResult.secure_url });
   } catch (error: any) {
