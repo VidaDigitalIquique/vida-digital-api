@@ -9,6 +9,7 @@ const createJestConfig = nextJest({
 /** @type {import('jest').Config} */
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+  cacheDirectory: '<rootDir>/node_modules/.cache/jest',
   testEnvironment: 'jest-environment-jsdom',
   // Solo tests de jest. Los .vitest.ts los corre vitest; docs/specs/*.spec.ts son modulos, no tests.
   testMatch: ['<rootDir>/**/*.test.ts', '<rootDir>/**/*.test.tsx'],

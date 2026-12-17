@@ -1,8 +1,9 @@
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { execFileSync } from 'child_process';
 import { daysInRange } from '@/app/(app)/pettycash/pettycash-utils';
 
-const TSX = path.resolve(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const TSX = pathToFileURL(path.resolve(__dirname, '..', 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
 const UTILS = path.resolve(__dirname, '..', 'app', '(app)', 'pettycash', 'pettycash-utils.ts');
 
 function enProcesoConTZ(tz: string) {
@@ -15,8 +16,8 @@ function enProcesoConTZ(tz: string) {
       vacio: daysInRange('2026-12-01', '2026-11-30'),
     }));
   `;
-  const salida = execFileSync(process.execPath, [TSX, '-e', script], {
-    env: { ...process.env, TZ: tz },
+  const salida = execFileSync(process.execPath, ['--import', TSX, '-e', script], {
+    env: { ...process.env, TZ: tz, TSX_DISABLE_CACHE: '1' },
     encoding: 'utf8',
   });
   return JSON.parse(salida);
