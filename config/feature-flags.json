@@ -15,5 +15,6 @@
   "sync-fotos-reconciliacion": true,
   "vendedores-comisiones-margen": true,
   "vendedores-historial-unificado": true,
-  "bodega_despachos_empresa_auto": false
+  "bodega_despachos_empresa_auto": false,
+  "bodega_despachos_doble": false
 }
