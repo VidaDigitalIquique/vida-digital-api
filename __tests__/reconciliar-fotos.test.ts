@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { mkdtempSync, readFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import {
@@ -173,12 +173,16 @@ describe('scripts/reconciliar-fotos', () => {
 
   it('volcarRespaldo nombra el archivo y guarda las filas afectadas', () => {
     const dir = mkdtempSync(join(tmpdir(), 'fotos-'));
-    const filas: FilaFoto[] = [
-      { id: 3, codigo: 'A', imagen_url: U('productos/A.jpg'), public_id: 'productos/A' },
-      { id: 4, codigo: 'B', imagen_url: null, public_id: null },
-    ];
-    const ruta = volcarRespaldo(filas, dir, new Date('2026-01-02T03:04:05Z'));
-    expect(ruta).toContain('fotos-backup-20260102-030405.json');
-    expect(JSON.parse(readFileSync(ruta, 'utf8'))).toEqual(filas);
+    try {
+      const filas: FilaFoto[] = [
+        { id: 3, codigo: 'A', imagen_url: U('productos/A.jpg'), public_id: 'productos/A' },
+        { id: 4, codigo: 'B', imagen_url: null, public_id: null },
+      ];
+      const ruta = volcarRespaldo(filas, dir, new Date('2026-01-02T03:04:05Z'));
+      expect(ruta).toContain('fotos-backup-20260102-030405.json');
+      expect(JSON.parse(readFileSync(ruta, 'utf8'))).toEqual(filas);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,5 @@
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { execFileSync } from 'child_process';
 import {
   fechaDiaCL,
@@ -15,7 +16,7 @@ import {
 const INSTANTE = new Date('2026-11-11T13:30:00Z');
 const SEPTIEMBRE = new Date('2026-09-15T13:00:00Z');
 
-const TSX = path.resolve(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const TSX = pathToFileURL(path.resolve(__dirname, '..', 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
 const FECHAS = path.resolve(__dirname, '..', 'lib', 'fechas.ts');
 
 /** Texto con espacios duros (U+00A0) o estrechos (U+202F): Node y Chrome no coinciden. */
@@ -43,8 +44,8 @@ function enProcesoConTZ(tz: string) {
       paridadSep: f.fechaHoraCL(sep) === format(sep, 'dd MMM yyyy, HH:mm', { locale: es }),
     }));
   `;
-  const salida = execFileSync(process.execPath, [TSX, '-e', script], {
-    env: { ...process.env, TZ: tz },
+  const salida = execFileSync(process.execPath, ['--import', TSX, '-e', script], {
+    env: { ...process.env, TZ: tz, TSX_DISABLE_CACHE: '1' },
     encoding: 'utf8',
   });
   return JSON.parse(salida);
