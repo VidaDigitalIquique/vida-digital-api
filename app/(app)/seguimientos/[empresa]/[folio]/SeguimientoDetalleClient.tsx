@@ -40,7 +40,7 @@ export function SeguimientoDetalleClient({ empresa, folio }: { empresa: string; 
 
   const fetchDetalle = useCallback(async () => {
     setLoading(true);
-    const r = await fetch(`/api/seguimientos?empresa=${empresa}&knumfoli=${encodeURIComponent(folio)}&limit=1`);
+    const r = await fetch(`/api/seguimientos?empresa=${empresa}&knumfoli=${encodeURIComponent(folio)}&limit=1&estado=todos`);
     const body = await r.json();
     const n = body.data?.[0];
     if (!n) { setNotFound(true); setLoading(false); return; }

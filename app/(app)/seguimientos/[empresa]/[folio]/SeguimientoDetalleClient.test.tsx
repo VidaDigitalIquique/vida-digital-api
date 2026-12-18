@@ -47,6 +47,21 @@ describe('SeguimientoDetalleClient — interaccion sin contenido', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('nota resuelta: pide estado=todos y muestra el detalle', async () => {
+    global.fetch = jest.fn(async (url: string) => {
+      const u = new URL(url, 'http://localhost');
+      if (u.pathname === '/api/seguimientos') {
+        const estado = u.searchParams.get('estado') ?? 'activo';
+        const resuelta = { ...nota, knumfoli: '002433', seguimiento: { id: 5, estado: 'resuelto' } };
+        return { ok: true, json: async () => ({ data: estado === 'todos' ? [resuelta] : [] }) };
+      }
+      return { ok: true, json: async () => [inter] };
+    }) as any;
+    render(<SeguimientoDetalleClient empresa="vida" folio="002433" />);
+    expect(await screen.findByText('002433')).toBeTruthy();
+    expect(screen.queryByText('Nota no encontrada.')).toBeNull();
+  });
+
   it('editar dejando ambos vacios: toast.error y no llama a la API', async () => {
     const { container } = render(<SeguimientoDetalleClient empresa="vida" folio="F1" />);
     await screen.findByText('algo');

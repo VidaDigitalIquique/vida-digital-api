@@ -557,3 +557,43 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 ## 2026-12-17 20:27 - oleada1 - commit 5b4b48f - PASA
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\oleada1
 - Sin pendientes nuevos.
+
+## 2026-12-17 21:50 - release-20261217 - commit bfd1db1 - INVALIDO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\release-20261217
+- Sin pendientes nuevos.
+
+## 2026-12-17 21:50 - release-20261217-barrido - commit bfd1db1 - INVALIDO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\release-20261217-barrido
+- [ ] P-20261217-2150-1 (baja) HALLAZGO: EXP-1 — Al volver del historial, el buscador conserva el texto pero la tabla no filtra por él
+- [ ] P-20261217-2150-2 (baja) HALLAZGO: EXP-2 — Con un menú desplegado, el clic en otro menú solo cierra el primero
+
+## 2026-12-17 21:50 - release-20261217-barrido-c2 - commit bfd1db1 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\release-20261217-barrido-c2
+- [x] P-20261217-2150-1 (alta) FALLA: CAT-1 — /catalogo/admin: primera carga con "No tienes catálogos" y botones muertos -> DESCARTADO pagina aun sin cargar el codigo en el primer arranque del servidor de pruebas (sin saludo y botones sin respuesta); al recargar carga 9 catalogos y todo funciona
+- [x] P-20261217-2150-2 (alta) FALLA: SEG-1 — /seguimientos: "Ver detalle" de la nota 002433 (Vida Digital) muestra "Nota no encontrada." -> ARREGLADO rel-seg1 (QA release3 QA-SEG1 PASA; ver BUGS.md 2026-12-17)
+- [ ] P-20261217-2150-3 (baja) FALLA: CAT-2 — /admin/categorias: Guardar con nombre vacío no da ninguna respuesta
+- [x] P-20261217-2150-4 (alta) ROTO: /admin/categorias - Nueva categoría con nombre vacío: (sin mensaje de error) -> DESCARTADO duplicado de CAT-2 (baja), que sigue abierto
+- [x] P-20261217-2150-5 (alta) ROTO: /catalogo/admin - Nuevo Catálogo, Crear Nuevo: (primera carga) -> DESCARTADO duplicado de CAT-1 (ver motivo arriba)
+- [x] P-20261217-2150-6 (alta) ROTO: /seguimientos/vida/002433 - Ver detalle: ("Nota no encontrada.") -> ARREGLADO rel-seg1 (duplicado de SEG-1)
+- [ ] P-20261217-2150-7 (baja) FALTA: FALTA-1 — Mensaje de validación al crear categoría sin nombre
+- [ ] P-20261217-2150-8 (baja) FALTA: FALTA-2 — Estado vacío del buscador de /clientes-nuevos y de la lista de categorías
+- [ ] P-20261217-2150-9 (media) FALTA: FALTA-3 — Indicador de carga en operaciones lentas
+- [ ] P-20261217-2150-10 (media) HALLAZGO: EXP-1 — /clientes-nuevos: el contador "0 deseos" no se actualiza tras "Deseo registrado"
+- [ ] P-20261217-2150-11 (media) HALLAZGO: EXP-2 — /sueldos: la lista de trabajadores tarda más de 1 minuto en poblarse
+- [ ] P-20261217-2150-12 (baja) HALLAZGO: EXP-3 — /bodega: "Solo con stock" deja 0 resultados aunque hay unidades en Bodega
+- [ ] P-20261217-2150-13 (baja) HALLAZGO: EXP-4 — /dashboard: despacho con título y foto distintos, y fila duplicada
+- [ ] P-20261217-2150-14 (baja) HALLAZGO: EXP-5 — /admin/categorias: errores de consola por imágenes 404
+- [ ] P-20261217-2150-15 (baja) HALLAZGO: EXP-6 — Pequeñas inconsistencias de textos y formatos
+
+## 2026-12-17 22:15 - release2-20261217 - commit bfd1db1 - BLOQUEADO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\release2-20261217
+- Sin pendientes nuevos.
+
+## 2026-12-17 22:35 - release3-20261217 - commit bfd1db1 - BLOQUEADO
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\release3-20261217
+- [ ] P-20261217-2235-1 (baja) HALLAZGO: EXP-1 - En el drawer de BCX911, las 6 ventas son 3 pares de filas idénticas (notas 002459, 002108 y 001834, cada una repetida con los mismos datos). El conteo de 6 cuadra, pero no puedo saber si son líneas distintas o duplicados. Evidencia: QA-R1.png.
+- [ ] P-20261217-2235-2 (baja) HALLAZGO: EXP-2 - Escape no cierra el modal "Clientes que han comprado" de /precios; solo cierra con clic fuera.
+- [ ] P-20261217-2235-3 (baja) HALLAZGO: EXP-3 - En /seguimientos/vida/002433, la tabla de ítems se corta por la derecha a 1280 px (columna TOTAL cortada). En el modal de la nota 003814, la imagen de HS-108 se ve recortada a una franja. Evidencia: QA-SEG1.png, página de captura tomada durante SEG1.
+- [ ] P-20261217-2235-4 (baja) HALLAZGO: EXP-4 - En el Historial de J0216, el mínimo $38,20 viene de una venta cuyo cliente figura como "Cambio Ubicacion MALL-M3-1018 ETAPA M3 MODULO1018, MALL COMERCIAL". Parece un dato de prueba, no un fallo de la app. Evidencia: QA-R18.png.
+- [ ] P-20261217-2235-5 (baja) HALLAZGO: EXP-5 - Tras iniciar sesión, la app ignora el `callbackUrl` y lleva a /dashboard, /precios o /bodega según el rol.
+- [ ] P-20261217-2235-6 (baja) CONSOLA: Failed to load resource: the server responded with a status of 403 (Forbidden) (/api/vendedores/notas/vidadigital/002519)

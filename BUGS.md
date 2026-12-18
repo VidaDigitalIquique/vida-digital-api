@@ -121,3 +121,11 @@
 - Verificacion: 4 tests nuevos en `__tests__/vendedores-historial-unificado-api.test.ts` (caso 001833 4 -> 2 con min/max/medio, lineas reales iguales se conservan, sin kdocitem, SELECT); 2 fallaban antes del fix.
 - Zona fragil: es proteccion de lectura; retirar `sinLineasRepetidas` cuando la limpieza D14 del sync elimine los duplicados en origen.
 - Commit: ver git log
+
+## [2026-12-17] — Detalle de nota resuelta en Seguimientos muestra "Nota no encontrada." (rel-seg1)
+- Tipo: A (datos no mostrados, cliente pide filtro incorrecto)
+- Causa raiz: `SeguimientoDetalleClient.tsx` (`fetchDetalle`) pedia `/api/seguimientos?empresa=..&knumfoli=..&limit=1` sin `estado`; `app/api/seguimientos/route.ts` usa `estado ?? 'activo'` y filtra las notas cuyo seguimiento tiene `estado='resuelto'`, asi que la respuesta llegaba con `data: []` y la pantalla mostraba "Nota no encontrada.".
+- Fix aplicado: el detalle agrega `estado=todos` a la peticion. El valor por defecto de la API no cambia (la lista `/seguimientos` lo necesita). Unico otro llamador de la API es `SeguimientosClient.tsx`, que siempre envia `estado` (filtro de la lista).
+- Verificacion: test nuevo en `SeguimientoDetalleClient.test.tsx` (nota resuelta con `estado` distinto de `todos` devuelve vacio) fallaba antes del fix y pasa despues; 5/5 en el archivo; `npx tsc --noEmit` sin errores.
+- Zona fragil: si se cambia el filtro por defecto de `GET /api/seguimientos`, revisar tambien la peticion del detalle; el detalle debe pedir `estado=todos` para abrir notas resueltas.
+- Commit: ver git log
