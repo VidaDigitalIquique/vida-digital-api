@@ -326,3 +326,9 @@
 - Menores: el boton flotante de camara tapa el borde de botones; al buscar texto no numerico quedan las tarjetas anteriores.
 - Para publicar: aplicar migrations/013 en produccion ANTES de encender los flags; Senal 3.
 - Paso 3 (corregir fotos antiguas): fin de semana 19-20 dic.
+
+## 2026-12-17 - PUBLICACION s32 + s33 + rel-seg1 (commit 9674f6b en main)
+- Flags bodega_despachos_empresa_auto y bodega_despachos_doble encendidos. migrations/013 aplicada en produccion (3624 filas, ninguna modificada).
+- QA previo: barrido en pruebas (5 pendientes altos: 2 reales por 1 bug de Seguimientos, arreglado; el resto duplicados o primer arranque del servidor de pruebas, motivos en QA-REGISTRO). Regresion release3: 15 PASA, R10/R11/R14/R16 sin comprobar desde el navegador, sin fallas.
+- Humo en produccion: FALLA solo por el falso positivo conocido (vendedor SI ve /vendedores, R3); resto de pasadas PASA.
+- Pendiente: probar una foto real (empresa_origen='auto') y paso 3 (fotos antiguas) 19-20 dic.
