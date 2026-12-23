@@ -602,3 +602,16 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 - Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s34
 - [x] P-20261223-1227-1 (media) CONSOLA: Failed to load resource: the server responded with a status of 422 (Unprocessable Entity) (/api/despachos/procesar) -> DESCARTADO respuesta esperada: el caso QA provoco a proposito ese error (imagen sin folio / empresa invalida)
 - [x] P-20261223-1227-2 (media) CONSOLA: Failed to load resource: the server responded with a status of 400 (Bad Request) (/api/despachos/procesar) -> DESCARTADO respuesta esperada: el caso QA provoco a proposito ese error (imagen sin folio / empresa invalida)
+
+## 2026-12-23 13:38 - s35 - commit 3944209 - FALLA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s35
+- [x] P-20261223-1338-1 (media) FALLA: QA-s35-03 — El campo acepta más de 10 dígitos al teclear -> ARREGLADO s35-fix1 (maxLength y botones segun validez; QA s35b PASA)
+- [x] P-20261223-1338-2 (media) HALLAZGO: EXP-1 — El aviso de error muestra "[object Object]" -> ARREGLADO s35-fix1 (mensaje legible; QA s35b PASA)
+- [x] P-20261223-1338-3 (baja) HALLAZGO: EXP-2 — El aviso de error no desaparece solo -> ARREGLADO s35-fix1 (aviso con boton para cerrar)
+- [x] P-20261223-1338-4 (alta) CONSOLA: Failed to load resource: the server responded with a status of 502 (Bad Gateway) (/api/despachos/leer-folio) -> DESCARTADO respuesta esperada: el entorno de pruebas no tiene clave de IA, la lectura del numero responde 502 a proposito y el campo queda editable
+- [x] P-20261223-1338-5 (alta) CONSOLA: Failed to load resource: the server responded with a status of 500 (Internal Server Error) (/api/despachos/procesar) -> DESCARTADO respuesta esperada: la subida a la nube estaba desactivada a proposito en la prueba
+
+## 2026-12-23 13:49 - s35b - commit 3944209 - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s35b
+- [ ] P-20261223-1349-1 (baja) HALLAZGO: EXP-1 — El mensaje de error de subida muestra texto técnico en inglés
+- [ ] P-20261223-1349-2 (baja) HALLAZGO: EXP-2 — El aviso de error queda encima del encabezado del diálogo

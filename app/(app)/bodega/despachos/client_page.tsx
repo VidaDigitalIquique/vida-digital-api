@@ -12,6 +12,7 @@ import flags from '@/config/feature-flags.json';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -25,7 +26,8 @@ type Despacho = {
   subido_por: string;
 };
 
-type ColaItem = { file: File; empresaId: number };
+type ColaItem = { file: File; empresaId: number; folio: string };
+type Revision = { id: number; file: File };
 
 const NOMBRE_EMPRESA: Record<number, string> = {
   1: 'Sanjh',
@@ -45,9 +47,9 @@ export function DespachosClient({ session }: { session: any }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queueRef = useRef<ColaItem[]>([]);
   const processingRef = useRef(false);
-  const pendingEmpresaRef = useRef<number | null>(null);
-  const eligiendoRef = useRef(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const revIdRef = useRef(0);
+  const [revisiones, setRevisiones] = useState<Revision[]>([]);
+  const [revIdx, setRevIdx] = useState(0);
   const [queueCount, setQueueCount] = useState(0);
   const [queueEmpresaId, setQueueEmpresaId] = useState<number | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
@@ -101,7 +103,7 @@ export function DespachosClient({ session }: { session: any }) {
     if (processingRef.current || queueRef.current.length === 0) return;
     processingRef.current = true;
 
-    const { file, empresaId } = queueRef.current[0];
+    const { file, empresaId, folio: folioNota } = queueRef.current[0];
     setQueueEmpresaId(empresaId);
     try {
       const compressed = await compressImage(file, 1200, 0.75);
@@ -113,23 +115,22 @@ export function DespachosClient({ session }: { session: any }) {
           imageBase64: base64,
           mimeType: 'image/jpeg',
           empresaId,
+          folio: folioNota,
         }),
       });
       const body = await res.json();
       if (res.ok) {
         toast.success(`✅ Nota ${body.folio} registrada en ${NOMBRE_EMPRESA[empresaId]}`);
-      } else if (res.status === 422) {
-        toast.error(`❌ No se pudo identificar el folio en "${file.name}"`, { duration: Infinity });
       } else {
         toast.error(
           body?.error
             ? `❌ No se pudo subir "${file.name}": ${body.error}`
             : `❌ No se pudo subir "${file.name}"`,
-          { duration: Infinity },
+          { duration: Infinity, closeButton: true },
         );
       }
     } catch {
-      toast.error(`❌ Error procesando "${file.name}"`, { duration: Infinity });
+      toast.error(`❌ Error procesando "${file.name}"`, { duration: Infinity, closeButton: true });
     } finally {
       queueRef.current.shift();
       setQueueCount(queueRef.current.length);
@@ -141,39 +142,39 @@ export function DespachosClient({ session }: { session: any }) {
     }
   }, []);
 
+  const avanzarRevision = () => {
+    if (revIdx + 1 < revisiones.length) {
+      setRevIdx(revIdx + 1);
+    } else {
+      setRevisiones([]);
+      setRevIdx(0);
+    }
+  };
+
+  const handleGuardarRevision = (empresaId: number, folioNota: string) => {
+    const actual = revisiones[revIdx];
+    if (!actual) return;
+    queueRef.current.push({ file: actual.file, empresaId, folio: folioNota });
+    setQueueCount(queueRef.current.length);
+    avanzarRevision();
+    processNext();
+  };
+
   const handleCamaraClick = () => {
     if (empresasUsuario.length === 0) {
       toast.error('❌ Tu usuario no tiene una empresa habilitada para despachos');
       return;
     }
-    if (empresasUsuario.length === 1) {
-      pendingEmpresaRef.current = empresasUsuario[0];
-      fileInputRef.current?.click();
-      return;
-    }
-    pendingEmpresaRef.current = null;
-    eligiendoRef.current = false;
-    setDialogOpen(true);
-  };
-
-  const elegirEmpresa = (id: number) => {
-    if (eligiendoRef.current) return;
-    eligiendoRef.current = true;
-    pendingEmpresaRef.current = id;
-    setDialogOpen(false);
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    const empresaId = pendingEmpresaRef.current;
-    if (empresaId == null) return;
-    queueRef.current.push(...files.map((file) => ({ file, empresaId })));
-    pendingEmpresaRef.current = null;
-    setQueueCount(queueRef.current.length);
+    if (empresasUsuario.length === 0) return;
+    setRevisiones(files.map((file) => ({ id: ++revIdRef.current, file })));
+    setRevIdx(0);
     if (fileInputRef.current) fileInputRef.current.value = '';
-    processNext();
   };
 
   const handleShareWhatsApp = async (despacho: Despacho) => {
@@ -194,6 +195,8 @@ export function DespachosClient({ session }: { session: any }) {
       }
     }
   };
+
+  const revisionActual = revisiones[revIdx];
 
   return (
     <div className="flex flex-col gap-6 w-full fade-in zoom-in-95 duration-200">
@@ -320,28 +323,165 @@ export function DespachosClient({ session }: { session: any }) {
           >
             <Camera className="w-7 h-7" />
           </button>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>¿De qué empresa son estas notas?</DialogTitle>
-              </DialogHeader>
-              <div className="flex flex-col gap-3">
-                {empresasUsuario.map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => elegirEmpresa(id)}
-                    className="w-full min-h-12 py-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {NOMBRE_EMPRESA[id]}
-                  </button>
-                ))}
-              </div>
+          <Dialog
+            open={revisionActual !== undefined}
+            onOpenChange={(open) => { if (!open) avanzarRevision(); }}
+            disablePointerDismissal
+          >
+            <DialogContent className="max-w-md sm:max-w-md">
+              {revisionActual && (
+                <RevisionNota
+                  key={revisionActual.id}
+                  file={revisionActual.file}
+                  indice={revIdx}
+                  total={revisiones.length}
+                  empresas={empresasUsuario}
+                  onGuardar={handleGuardarRevision}
+                  onDescartar={avanzarRevision}
+                />
+              )}
             </DialogContent>
           </Dialog>
         </>
       )}
     </div>
+  );
+}
+
+type RevisionNotaProps = {
+  file: File;
+  indice: number;
+  total: number;
+  empresas: number[];
+  onGuardar: (empresaId: number, folio: string) => void;
+  onDescartar: () => void;
+};
+
+function RevisionNota({ file, indice, total, empresas, onGuardar, onDescartar }: RevisionNotaProps) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [folioInput, setFolioInput] = useState('');
+  const [faseIA, setFaseIA] = useState<'leyendo' | 'listo' | 'sin-numero'>('leyendo');
+  const tocadoRef = useRef(false);
+  const guardandoRef = useRef(false);
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      try {
+        const compressed = await compressImage(file, 1200, 0.75);
+        if (cancelado) return;
+        const res = await fetch('/api/despachos/leer-folio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: compressed.split(',')[1],
+            mimeType: 'image/jpeg',
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (cancelado) return;
+        if (res.ok && typeof body?.folio === 'string' && body.folio) {
+          if (!tocadoRef.current) setFolioInput(body.folio);
+          setFaseIA('listo');
+        } else {
+          setFaseIA('sin-numero');
+        }
+      } catch {
+        if (!cancelado) setFaseIA('sin-numero');
+      }
+    })();
+    return () => { cancelado = true; };
+  }, [file]);
+
+  const leyendo = faseIA === 'leyendo';
+
+  const guardar = (empresaId: number) => {
+    if (guardandoRef.current) return;
+    if (!/^\d{1,10}$/.test(folioInput)) return;
+    guardandoRef.current = true;
+    onGuardar(empresaId, folioInput);
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>¿De qué empresa es esta nota?</DialogTitle>
+        <DialogDescription>
+          {total > 1
+            ? `Foto ${indice + 1} de ${total} · Revisa el número y elige la empresa`
+            : 'Revisa el número y elige la empresa'}
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="relative aspect-[4/3] bg-zinc-100 dark:bg-zinc-800 rounded-md overflow-hidden">
+        {previewUrl && (
+          <Image
+            src={previewUrl}
+            alt={`Vista previa de ${file.name}`}
+            fill
+            unoptimized
+            className="object-contain"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor="numero-nota" className="text-sm font-medium">
+          Número de nota
+        </label>
+        <Input
+          id="numero-nota"
+          inputMode="numeric"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={10}
+          aria-busy={leyendo}
+          value={folioInput}
+          onChange={(e) => {
+            tocadoRef.current = true;
+            setFolioInput(e.target.value.replace(/\D/g, '').slice(0, 10));
+          }}
+          placeholder={leyendo ? 'Leyendo número…' : 'Ej. 002642'}
+          className="font-mono text-base"
+        />
+        <p className="text-xs text-muted-foreground">
+          Solo dígitos, hasta 10. Si tiene menos de 6 se completa con ceros.
+        </p>
+        {faseIA === 'sin-numero' && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            No se pudo leer el número. Escríbelo.
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {empresas.map((id) => (
+          <Button
+            key={id}
+            type="button"
+            onClick={() => guardar(id)}
+            disabled={!/^\d{1,10}$/.test(folioInput)}
+            className="min-h-12 gap-2 text-base font-semibold"
+          >
+            Guardar en {NOMBRE_EMPRESA[id]}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onDescartar}
+          className="min-h-12"
+        >
+          Descartar foto
+        </Button>
+      </div>
+    </>
   );
 }
 

@@ -179,4 +179,22 @@ describe('POST /api/despachos/procesar (s35a)', () => {
     expect(res.body.error).toBe('cloudinary caido');
     expect(sqlMock).not.toHaveBeenCalled();
   });
+
+  it('si Cloudinary rechaza con objeto plano extrae su message', async () => {
+    sessionMock.mockResolvedValue(sesion([1, 2]));
+    uploadMock.mockRejectedValue({ message: 'Must supply api_key', http_code: 400 });
+    const res = await llamar(base);
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe('Must supply api_key');
+    expect(sqlMock).not.toHaveBeenCalled();
+  });
+
+  it('si Cloudinary rechaza con objeto sin message responde mensaje genérico', async () => {
+    sessionMock.mockResolvedValue(sesion([1, 2]));
+    uploadMock.mockRejectedValue({});
+    const res = await llamar(base);
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe('No se pudo guardar la nota');
+    expect(sqlMock).not.toHaveBeenCalled();
+  });
 });

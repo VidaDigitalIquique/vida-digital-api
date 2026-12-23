@@ -338,3 +338,10 @@
 - Flags bodega_despachos_empresa_auto y bodega_despachos_doble apagados (cc22bbb, ya en produccion) y codigo de s32/s33 retirado (7efc2a9). La columna despachos_bodega.empresa_origen queda; valores: 'auto' y 'manual' (experimento 17-23 dic, no confiables), 'bodeguero' (confirmado por quien subio la foto), NULL (anterior a todo, empresa no confirmada).
 - s34: dialogo "De que empresa son estas notas?" antes de la camara; cola {file, empresaId}; API valida 1 o 2 y guarda empresa_origen='bodeguero'. QA Fase E s34 PASA 7/7. Suite completa 154/154 (con --maxWorkers=4; con la maquina al 100% de CPU una prueba de la pantalla puede vencer su espera).
 - Paso 3 (corregir fotos antiguas) ya no se hace con IA: queda por decidir con Pablo.
+
+## 2026-12-23 - s35: revision de cada nota antes de guardarla (s35a servidor + s35b pantalla)
+- Pablo pidio: empresa nota por nota (no por tanda) y numero corregible por el bodeguero. Reemplaza el dialogo por tanda de s34.
+- Flujo: foto -> dialogo con miniatura, numero de nota editable (la IA solo propone, API nueva /api/despachos/leer-folio) y botones "Guardar en Sanjh" / "Guardar en Vida Digital" (un toque guarda). Si la IA no lee, el bodeguero escribe el numero. El servidor valida y normaliza el folio (6 digitos) y guarda empresa_origen='bodeguero'. El clic fuera del dialogo no descarta la foto.
+- QA Fase E: s35 FALLA (campo >10 digitos, "[object Object]", aviso que no se cierra) -> s35-fix1 -> s35b PASA 7/7. Audit ponytail 2026-12-23 VERDE (tag ponytail/2026-12-23-s35); deuda menor en audit-s35.md. Suite completa con la maquina al 100% de CPU: usar --maxWorkers=4.
+- QA-s35-07/08 (llamadas directas a la API) no las ejecuta el agente; cubiertas por los tests de las rutas.
+

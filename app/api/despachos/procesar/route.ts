@@ -60,9 +60,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, folio: folioNorm, imagen_url: uploadResult.secure_url });
   } catch (error: unknown) {
     console.error('POST /api/despachos/procesar error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 500 },
-    );
+    const mensaje =
+      error instanceof Error
+        ? error.message
+        : typeof (error as { message?: unknown })?.message === 'string'
+          ? (error as { message: string }).message
+          : 'No se pudo guardar la nota';
+    return NextResponse.json({ error: mensaje }, { status: 500 });
   }
 }
