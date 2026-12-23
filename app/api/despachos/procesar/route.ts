@@ -3,32 +3,9 @@ import { authOptions } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import { NextResponse } from 'next/server';
 import { uploadImage } from '@/lib/cloudinary';
-import { callGeminiText } from '@/lib/gemini';
+import { normalizarFolio } from '@/lib/despachos-ia';
 
-const NULL_RESPONSES = new Set(['null', '0', '00', '000', '', 'none', 'n/a']);
-
-async function callGemini(b64Image: string, mime: string): Promise<string> {
-  const sysPrompt =
-    'Eres un asistente especializado en leer documentos comerciales chilenos. ' +
-    'Tu unica tarea es encontrar el numero de folio, nota de venta o guia de despacho. ' +
-    'Este numero suele aparecer en la parte superior, etiquetado como N, Folio, Nota N o Guia N. ' +
-    'Ignora RUTs, telefonos, fechas y cualquier otro numero. ' +
-    'Responde SOLO con los digitos del numero de folio, sin espacios ni puntos. ' +
-    'Si no puedes identificarlo con certeza, responde exactamente: NULL';
-
-  const text = await callGeminiText(
-    'Cual es el numero de folio/nota/guia de este documento? Responde SOLO digitos o NULL.',
-    {
-      temperature: 0,
-      maxOutputTokens: 50,
-      systemInstruction: sysPrompt,
-      images: [{ base64: b64Image, mimeType: mime }],
-    },
-  );
-  if (!text) return 'NULL';
-  if (NULL_RESPONSES.has(text.toLowerCase())) return 'NULL';
-  return text;
-}
+const FOLIO_RE = /^\d{1,10}$/;
 
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
@@ -38,9 +15,9 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { imageBase64, mimeType, empresaId } = body;
+    const { imageBase64, mimeType, empresaId, folio } = body;
 
-    if (!imageBase64 || !mimeType || !empresaId) {
+    if (!imageBase64 || !mimeType) {
       return NextResponse.json({ error: 'Faltan datos requeridos' }, { status: 400 });
     }
 
@@ -50,22 +27,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Empresa inválida' }, { status: 400 });
     }
 
+    if (typeof folio !== 'string' || !FOLIO_RE.test(folio)) {
+      return NextResponse.json({ error: 'Número de nota inválido' }, { status: 400 });
+    }
+
     // Mismo control de empresa que /api/despachos/process
     const empresasSesion = (session.user as { empresas?: unknown[] }).empresas ?? [];
     if (!empresasSesion.map(Number).includes(empresaNum)) {
       return NextResponse.json({ error: 'Acceso denegado a esta empresa' }, { status: 403 });
     }
 
-    // 1. Llamar a Gemini para identificar el folio
-    const folio = await callGemini(imageBase64, mimeType);
-
-    if (folio === 'NULL') {
-      return NextResponse.json({ error: 'No se pudo identificar el folio', folio: null }, { status: 422 });
-    }
+    // 1. Normalizar el folio en servidor (fuente de verdad)
+    const folioNorm = normalizarFolio(folio);
 
     // 2. Subir imagen a Cloudinary en carpeta despachos/
     const fecha = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-    const publicId = `${fecha}/${folio}_${Date.now()}`;
+    const publicId = `${fecha}/${folioNorm}_${Date.now()}`;
     const uploadResult = await uploadImage(
       `data:${mimeType};base64,${imageBase64}`,
       'despachos',
@@ -73,15 +50,19 @@ export async function POST(request: Request) {
     );
 
     // 3. Guardar en Neon
-    const subidoPor = (session.user as any)?.name ?? (session.user as any)?.email ?? 'desconocido';
+    const usuario = session.user as { name?: string; email?: string } | undefined;
+    const subidoPor = usuario?.name ?? usuario?.email ?? 'desconocido';
     await sql`
       INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por, empresa_origen)
-      VALUES (${folio}, ${uploadResult.secure_url}, ${empresaNum}, ${subidoPor}, 'bodeguero')
+      VALUES (${folioNorm}, ${uploadResult.secure_url}, ${empresaNum}, ${subidoPor}, 'bodeguero')
     `;
 
-    return NextResponse.json({ ok: true, folio, imagen_url: uploadResult.secure_url });
-  } catch (error: any) {
+    return NextResponse.json({ ok: true, folio: folioNorm, imagen_url: uploadResult.secure_url });
+  } catch (error: unknown) {
     console.error('POST /api/despachos/procesar error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : String(error) },
+      { status: 500 },
+    );
   }
 }
