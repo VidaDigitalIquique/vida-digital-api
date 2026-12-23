@@ -332,3 +332,9 @@
 - QA previo: barrido en pruebas (5 pendientes altos: 2 reales por 1 bug de Seguimientos, arreglado; el resto duplicados o primer arranque del servidor de pruebas, motivos en QA-REGISTRO). Regresion release3: 15 PASA, R10/R11/R14/R16 sin comprobar desde el navegador, sin fallas.
 - Humo en produccion: FALLA solo por el falso positivo conocido (vendedor SI ve /vendedores, R3); resto de pasadas PASA.
 - Pendiente: probar una foto real (empresa_origen='auto') y paso 3 (fotos antiguas) 19-20 dic.
+
+## 2026-12-23 - s34: el bodeguero elige la empresa al subir (y se revierte s32/s33)
+- Motivo: la IA leia mal el numero de algunas notas (caso 2642 mostraba la foto de la 2636) y los papeles de Sanjh y Vida Digital no sirven para distinguirlas en todas las epocas.
+- Flags bodega_despachos_empresa_auto y bodega_despachos_doble apagados (cc22bbb, ya en produccion) y codigo de s32/s33 retirado (7efc2a9). La columna despachos_bodega.empresa_origen queda; valores: 'auto' y 'manual' (experimento 17-23 dic, no confiables), 'bodeguero' (confirmado por quien subio la foto), NULL (anterior a todo, empresa no confirmada).
+- s34: dialogo "De que empresa son estas notas?" antes de la camara; cola {file, empresaId}; API valida 1 o 2 y guarda empresa_origen='bodeguero'. QA Fase E s34 PASA 7/7. Suite completa 154/154 (con --maxWorkers=4; con la maquina al 100% de CPU una prueba de la pantalla puede vencer su espera).
+- Paso 3 (corregir fotos antiguas) ya no se hace con IA: queda por decidir con Pablo.
