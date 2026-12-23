@@ -9,6 +9,12 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import Image from 'next/image';
 import flags from '@/config/feature-flags.json';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 type Despacho = {
   id: number;
@@ -19,23 +25,31 @@ type Despacho = {
   subido_por: string;
 };
 
-export function DespachosClient({
-  session,
-  empresaId,
-}: {
-  session: any;
-  empresaId: number;
-}) {
+type ColaItem = { file: File; empresaId: number };
+
+const NOMBRE_EMPRESA: Record<number, string> = {
+  1: 'Sanjh',
+  2: 'Vida Digital',
+};
+
+export function DespachosClient({ session }: { session: any }) {
   const rol = session?.user?.rol as string;
   const puedeSubir = ['admin', 'bodeguero'].includes(rol);
+  const empresasUsuario = ((session?.user?.empresas ?? []) as unknown[])
+    .map(Number)
+    .filter((id) => id === 1 || id === 2);
 
   const [folio, setFolio] = useState('');
   const [resultados, setResultados] = useState<Despacho[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const queueRef = useRef<File[]>([]);
+  const queueRef = useRef<ColaItem[]>([]);
   const processingRef = useRef(false);
+  const pendingEmpresaRef = useRef<number | null>(null);
+  const eligiendoRef = useRef(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [queueCount, setQueueCount] = useState(0);
+  const [queueEmpresaId, setQueueEmpresaId] = useState<number | null>(null);
   const [editId, setEditId] = useState<number | null>(null);
   const [editFolio, setEditFolio] = useState('');
 
@@ -87,7 +101,8 @@ export function DespachosClient({
     if (processingRef.current || queueRef.current.length === 0) return;
     processingRef.current = true;
 
-    const file = queueRef.current[0];
+    const { file, empresaId } = queueRef.current[0];
+    setQueueEmpresaId(empresaId);
     try {
       const compressed = await compressImage(file, 1200, 0.75);
       const base64 = compressed.split(',')[1];
@@ -102,26 +117,60 @@ export function DespachosClient({
       });
       const body = await res.json();
       if (res.ok) {
-        toast.success(`✅ Folio ${body.folio} registrado`);
-      } else {
+        toast.success(`✅ Nota ${body.folio} registrada en ${NOMBRE_EMPRESA[empresaId]}`);
+      } else if (res.status === 422) {
         toast.error(`❌ No se pudo identificar el folio en "${file.name}"`, { duration: Infinity });
+      } else {
+        toast.error(
+          body?.error
+            ? `❌ No se pudo subir "${file.name}": ${body.error}`
+            : `❌ No se pudo subir "${file.name}"`,
+          { duration: Infinity },
+        );
       }
     } catch {
       toast.error(`❌ Error procesando "${file.name}"`, { duration: Infinity });
     } finally {
       queueRef.current.shift();
       setQueueCount(queueRef.current.length);
+      setQueueEmpresaId(queueRef.current[0]?.empresaId ?? null);
       processingRef.current = false;
       if (queueRef.current.length > 0) {
         processNext();
       }
     }
-  }, [empresaId]);
+  }, []);
+
+  const handleCamaraClick = () => {
+    if (empresasUsuario.length === 0) {
+      toast.error('❌ Tu usuario no tiene una empresa habilitada para despachos');
+      return;
+    }
+    if (empresasUsuario.length === 1) {
+      pendingEmpresaRef.current = empresasUsuario[0];
+      fileInputRef.current?.click();
+      return;
+    }
+    pendingEmpresaRef.current = null;
+    eligiendoRef.current = false;
+    setDialogOpen(true);
+  };
+
+  const elegirEmpresa = (id: number) => {
+    if (eligiendoRef.current) return;
+    eligiendoRef.current = true;
+    pendingEmpresaRef.current = id;
+    setDialogOpen(false);
+    fileInputRef.current?.click();
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    queueRef.current.push(...files);
+    const empresaId = pendingEmpresaRef.current;
+    if (empresaId == null) return;
+    queueRef.current.push(...files.map((file) => ({ file, empresaId })));
+    pendingEmpresaRef.current = null;
     setQueueCount(queueRef.current.length);
     if (fileInputRef.current) fileInputRef.current.value = '';
     processNext();
@@ -247,7 +296,7 @@ export function DespachosClient({
       {queueCount > 0 && (
         <div className="fixed bottom-40 right-4 md:bottom-28 md:right-8 z-50 bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-white animate-pulse" />
-          {queueCount} en cola
+          {queueCount} en cola{queueEmpresaId != null ? ` · ${NOMBRE_EMPRESA[queueEmpresaId]}` : ''}
         </div>
       )}
 
@@ -266,11 +315,30 @@ export function DespachosClient({
           <button
             type="button"
             aria-label="Registrar nuevo despacho con foto"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={handleCamaraClick}
             className="fixed bottom-20 right-4 md:bottom-8 md:right-8 z-50 w-16 h-16 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-2xl flex items-center justify-center transition-colors"
           >
             <Camera className="w-7 h-7" />
           </button>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>¿De qué empresa son estas notas?</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-3">
+                {empresasUsuario.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => elegirEmpresa(id)}
+                    className="w-full min-h-12 py-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {NOMBRE_EMPRESA[id]}
+                  </button>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>

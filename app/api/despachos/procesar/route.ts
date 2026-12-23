@@ -44,8 +44,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Faltan datos requeridos' }, { status: 400 });
     }
 
+    // Solo Sanjh (1) y Vida Digital (2), como numero entero
+    const empresaNum = Number(empresaId);
+    if (typeof empresaId !== 'number' || (empresaNum !== 1 && empresaNum !== 2)) {
+      return NextResponse.json({ error: 'Empresa inválida' }, { status: 400 });
+    }
+
     // Mismo control de empresa que /api/despachos/process
-    if (!(session.user as any).empresas.includes(Number(empresaId))) {
+    const empresasSesion = (session.user as { empresas?: unknown[] }).empresas ?? [];
+    if (!empresasSesion.map(Number).includes(empresaNum)) {
       return NextResponse.json({ error: 'Acceso denegado a esta empresa' }, { status: 403 });
     }
 
@@ -68,8 +75,8 @@ export async function POST(request: Request) {
     // 3. Guardar en Neon
     const subidoPor = (session.user as any)?.name ?? (session.user as any)?.email ?? 'desconocido';
     await sql`
-      INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por)
-      VALUES (${folio}, ${uploadResult.secure_url}, ${empresaId}, ${subidoPor})
+      INSERT INTO public.despachos_bodega (folio, imagen_url, empresa_id, subido_por, empresa_origen)
+      VALUES (${folio}, ${uploadResult.secure_url}, ${empresaNum}, ${subidoPor}, 'bodeguero')
     `;
 
     return NextResponse.json({ ok: true, folio, imagen_url: uploadResult.secure_url });

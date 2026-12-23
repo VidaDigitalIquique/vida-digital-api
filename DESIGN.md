@@ -18,6 +18,7 @@ Documenta el estilo que la app YA usa (2026-12-03). No cambia nada visual; los c
 |---|---|---|---|---|
 | /vendedores — Notas, Comisiones, Ganancia | admin, vendedor (sin ganancia por linea) | R1-R16 | 3.16 Listas | tablas propias |
 | /vendedores — Historial de codigo | admin, vendedor (sin costo) | R17, R18 | 2.8 Imagenes, 3.16 Listas | HistorialCodigo, ImageWithFallback |
+| /bodega/despachos | admin, bodeguero (subida: solo admin y bodeguero) | s34: elección de empresa al subir (sin R de PRD) | 3.14 Diálogos, 3.2 Botones y CTA, 3.13 Mensajes de error, 3.9 Zona del pulgar | Dialog (components/ui/dialog.tsx), botón flotante propio |
 
 ## Reglas anti-slop
 Las de ~/.claude/PBRAVOT-DISENO.md seccion 5. Cero colores en duro nuevos.

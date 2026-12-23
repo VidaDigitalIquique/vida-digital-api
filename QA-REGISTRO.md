@@ -597,3 +597,8 @@ Con pendientes (alta) o (critica) abiertos, el hook pre-commit bloquea el commit
 - [ ] P-20261217-2235-4 (baja) HALLAZGO: EXP-4 - En el Historial de J0216, el mínimo $38,20 viene de una venta cuyo cliente figura como "Cambio Ubicacion MALL-M3-1018 ETAPA M3 MODULO1018, MALL COMERCIAL". Parece un dato de prueba, no un fallo de la app. Evidencia: QA-R18.png.
 - [ ] P-20261217-2235-5 (baja) HALLAZGO: EXP-5 - Tras iniciar sesión, la app ignora el `callbackUrl` y lleva a /dashboard, /precios o /bodega según el rol.
 - [ ] P-20261217-2235-6 (baja) CONSOLA: Failed to load resource: the server responded with a status of 403 (Forbidden) (/api/vendedores/notas/vidadigital/002519)
+
+## 2026-12-23 12:27 - s34 - commit 46ac53f - PASA
+- Evidencia: C:\Users\pablo\Documents\_dt-vida-digital\qa\s34
+- [x] P-20261223-1227-1 (media) CONSOLA: Failed to load resource: the server responded with a status of 422 (Unprocessable Entity) (/api/despachos/procesar) -> DESCARTADO respuesta esperada: el caso QA provoco a proposito ese error (imagen sin folio / empresa invalida)
+- [x] P-20261223-1227-2 (media) CONSOLA: Failed to load resource: the server responded with a status of 400 (Bad Request) (/api/despachos/procesar) -> DESCARTADO respuesta esperada: el caso QA provoco a proposito ese error (imagen sin folio / empresa invalida)
