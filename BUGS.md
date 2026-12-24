@@ -129,3 +129,13 @@
 - Verificacion: test nuevo en `SeguimientoDetalleClient.test.tsx` (nota resuelta con `estado` distinto de `todos` devuelve vacio) fallaba antes del fix y pasa despues; 5/5 en el archivo; `npx tsc --noEmit` sin errores.
 - Zona fragil: si se cambia el filtro por defecto de `GET /api/seguimientos`, revisar tambien la peticion del detalle; el detalle debe pedir `estado=todos` para abrir notas resueltas.
 - Commit: ver git log
+
+
+## [2026-12-24] — App caida: Neon gratis agoto sus 100 horas de computo (rel-sync1)
+- Tipo: A (servicio caido, HTTP 402 en la base) / costo de infraestructura
+- Sintoma: desde el 23-dic la app responde con HTTP 402 de Neon (cuota de computo agotada). La base de produccion nunca se dormia.
+- Causa raiz: `sync-neon/sync_tray.pyw` hacia polling a produccion cada 30 s (`POLL_INTERVAL = 30`) consultando `public.sync_requests`. Neon suspende el computo tras 5 min sin actividad, pero cada consulta lo mantiene despierto otros 5 min: con polling cada 30 s la base nunca llegaba a dormir. Decision del PO: la sincronizacion WinFac corre una vez al dia por el Programador de tareas (23:00), sin polling ni sync bajo demanda desde la app.
+- Fix aplicado: `sync_tray.pyw` termina sin conectarse a la base si `SYNC_POLLING_ENABLED` no es `1` (y si se activa, `POLL_INTERVAL = 600`); guardia diaria de 20 h en `sync_winfac_neon.py` con `ultima_ejecucion.txt` y `--forzar`; boton "Actualizar productos" en `/admin/importar` ya no llama a `trigger-sync` y solo usa `sync-from-winfac`; `POST /api/admin/trigger-sync` responde `410` sin tocar la base; `sync-neon/INSTRUCCIONES.md` actualizado.
+- Verificacion: `sync-neon/test_sync_guardia_diaria.py` (6 tests, fallaban antes del fix; rojo->verde) y `python -m unittest discover -s sync-neon -p "test_*.py" -v` 64 OK (1 skip preexistente). Jest de `__tests__/trigger-sync.test.ts` y `__tests__/importar-actualizar-productos.test.tsx` con mocks (sin base); `npx tsc --noEmit` OK.
+- Zona fragil: no reactivar `SYNC_POLLING_ENABLED=1` ni volver a llamar a `trigger-sync` desde la UI sin aceptar que la base de Neon deja de dormir. Si se borra `ultima_ejecucion.txt` o se corre con `--forzar`, la guardia diaria no aplica en esa corrida.
+- Commit: ver git log

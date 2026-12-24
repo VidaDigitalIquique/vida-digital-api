@@ -14,7 +14,8 @@ Configuracion:
 Programar en Task Scheduler:
     - Programa: python
     - Argumentos: C:\\sync_neon\\sync_winfac_neon.py
-    - Frecuencia: Diario, 09:00
+    - Frecuencia: Diario, 23:00
+    - Guardia: no repite si corrio hace menos de 20 h; usar --forzar para saltarla.
 """
 
 import os
@@ -469,7 +470,50 @@ def _actualizar_neon(conn, codigo: str, imagen_url: str, public_id: str):
         log.error(f"    Error actualizando Neon para {codigo}: {e}")
 
 
+GUARD_FILE = "ultima_ejecucion.txt"
+GUARD_HORAS = 20
+
+
+def _segundos_desde_ultima(ruta=None, ahora=None):
+    """Segundos desde la ultima ejecucion exitosa, o None si no hay marca valida."""
+    if ruta is None:
+        ruta = os.path.join(BASE_DIR, GUARD_FILE)
+    if not os.path.exists(ruta):
+        return None
+    try:
+        with open(ruta, "r", encoding="utf-8") as f:
+            marca = datetime.fromisoformat(f.read().strip())
+    except (OSError, ValueError):
+        return None
+    ahora = ahora or datetime.now()
+    return (ahora - marca).total_seconds()
+
+
+def debe_omitir_ejecucion(forzar=False, ruta=None, ahora=None):
+    """(omitir, horas): omite si corrio hace menos de GUARD_HORAS y no hay --forzar."""
+    if forzar:
+        return False, None
+    segundos = _segundos_desde_ultima(ruta, ahora)
+    if segundos is None or segundos >= GUARD_HORAS * 3600:
+        return False, None
+    return True, segundos / 3600.0
+
+
+def _marcar_ejecucion(ruta=None, ahora=None):
+    """Registra la hora de la ejecucion exitosa en ultima_ejecucion.txt."""
+    if ruta is None:
+        ruta = os.path.join(BASE_DIR, GUARD_FILE)
+    ahora = ahora or datetime.now()
+    with open(ruta, "w", encoding="utf-8") as f:
+        f.write(ahora.isoformat(timespec="seconds"))
+
+
 def main():
+    omitir, horas = debe_omitir_ejecucion(forzar="--forzar" in sys.argv)
+    if omitir:
+        log.info(f"ya corrio hace {horas:.1f} h; usa --forzar")
+        return
+
     log.info("=" * 60)
     log.info("INICIO SINCRONIZACION WinFac - Neon")
     log.info(f"Hora: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
@@ -524,6 +568,7 @@ def main():
     log.info(f"SINCRONIZACION COMPLETADA - {total_sync} registros procesados")
     log.info(f"Log guardado en: {log_file}")
     log.info("=" * 60)
+    _marcar_ejecucion()
 
 
 def _build_pendientes(archivos: list, cloudinary_map: dict, imagenes_path: str) -> list:

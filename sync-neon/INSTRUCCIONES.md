@@ -34,6 +34,32 @@ python sync_winfac_neon.py
   - Argumentos: C:\ruta\donde\guardaste\sync_winfac_neon.py
   - Iniciar en: C:\ruta\donde\guardaste\
 
+### Sincronización una vez al día (obligatorio)
+- La sincronización corre **una sola vez al día** por el Programador de tareas (23:00).
+  No debe haber polling ni sincronización bajo demanda desde la app.
+- **Polling desactivado por defecto** (`sync_tray.pyw`): sin la variable de entorno
+  `SYNC_POLLING_ENABLED=1`, el programa escribe en `logs/tray.log`
+  `polling desactivado: la sincronizacion corre una vez al dia por el Programador de tareas`
+  y termina sin conectarse a la base. No pongas `SYNC_POLLING_ENABLED=1` en el `.env`
+  ni en la tarea programada.
+  - Motivo: Neon suspende el cómputo tras 5 min sin actividad, pero cada consulta lo
+    mantiene despierto otros 5 min. Con el polling anterior (cada 30 s) la base nunca se
+    dormía y se agotaron las 100 horas de cómputo del plan gratuito (HTTP 402).
+  - Solo si alguna vez se necesita reactivarlo (no recomendado), con
+    `SYNC_POLLING_ENABLED=1` el intervalo es de 600 s; no bajarlo: cada consulta
+    mantiene despierto el cómputo 5 min.
+- **Guardia diaria** (`sync_winfac_neon.py`): al iniciar `main()`, si existe
+  `ultima_ejecucion.txt` junto al script con una marca de menos de 20 horas, escribe
+  en el log `ya corrio hace X h; usa --forzar` y termina con código 0 sin tocar la base.
+  - `ultima_ejecucion.txt` se escribe **solo** cuando la sincronización termina bien.
+    No editar ni borrar a mano salvo que se sepa lo que se hace.
+  - Para saltar la guardia una vez (pruebas o corrida manual urgente):
+    `python sync_winfac_neon.py --forzar`. Una corrida con `--forzar` exitosa
+    también actualiza `ultima_ejecucion.txt`.
+- El botón "Actualizar productos" de la app (`/admin/importar`) ya no pide una
+  sincronización a WinFac: solo recarga los productos con la última sincronización.
+  El endpoint `POST /api/admin/trigger-sync` responde `410` (desactivado).
+
 ## 6. Verificar logs
 Los logs se guardan en la carpeta "logs/" junto al script.
 Cada ejecución crea un archivo con fecha/hora.
@@ -107,14 +133,14 @@ SYNC_DELETE_MAX_ROWS=100
 - `ERROR <esquema>.<tabla>` → se revirtió la transacción de ese destino.
 
 ### Operación manual recomendada
-1. Pausa la tarea programada y el polling (`sync_tray.pyw`) antes de activar el borrado.
+1. Pausa la tarea programada (el polling de `sync_tray.pyw` ya está desactivado por defecto) antes de activar el borrado.
 2. Acuerda con WinFac una **ventana sin escrituras** en los DBF mientras corre el sync.
 3. Primera corrida con `SYNC_DELETE_ENABLED=false`: revisa en el log
    `BORRADO_OMITIDO` y cuántos candidatos hay por tabla/esquema.
 4. Si los candidatos son razonables (≤ límite), activa `SYNC_DELETE_ENABLED=true`
    y ejecuta otra vez con WinFac detenido. Revisa `borrados=` en el log.
 5. Ejecuta una segunda corrida: debe dar `candidatos=0` (idempotente).
-6. Reanuda la tarea y el polling; conserva los logs fechados como evidencia.
+6. Reanuda la tarea (sin polling); conserva los logs fechados como evidencia.
 
 `sync_tray.pyw` marca la solicitud como completada aunque el sync falle:
 no uses ese estado como prueba; revisa siempre el log fechado del sincronizador.

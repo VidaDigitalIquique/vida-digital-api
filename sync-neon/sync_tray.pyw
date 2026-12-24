@@ -13,7 +13,10 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 DATABASE_URL = os.getenv("DATABASE_URL")
 SCRIPT_PATH = os.path.join(BASE_DIR, "sync_winfac_neon.py")
-POLL_INTERVAL = 30  # segundos
+# Neon suspende el computo tras 5 min sin actividad; cada consulta lo mantiene
+# despierto otros 5 min. Con 30 s nunca se dormia (agoto las horas gratis).
+# Solo se usa con SYNC_POLLING_ENABLED=1; por defecto el polling esta apagado.
+POLL_INTERVAL = 600  # segundos
 
 log_path = os.path.join(BASE_DIR, "logs", "tray.log")
 os.makedirs(os.path.dirname(log_path), exist_ok=True)
@@ -83,6 +86,9 @@ def poll_loop():
         time.sleep(POLL_INTERVAL)
 
 if __name__ == "__main__":
+    if os.getenv("SYNC_POLLING_ENABLED") != "1":
+        log.info("polling desactivado: la sincronizacion corre una vez al dia por el Programador de tareas")
+        sys.exit(0)
     log.info("sync_tray.pyw iniciado")
     t = threading.Thread(target=poll_loop, daemon=True)
     t.start()
